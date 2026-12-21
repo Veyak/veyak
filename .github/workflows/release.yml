@@ -19,6 +19,7 @@ jobs:
       contents: write
     outputs:
       tag: ${{ steps.extract.outputs.tag }}
+      version: ${{ steps.extract.outputs.version }}
       release_body: ${{ steps.notes.outputs.release_body }}
     steps:
       - uses: actions/checkout@v6
@@ -35,6 +36,7 @@ jobs:
           TAG="v$VERSION"
 
           echo "tag=$TAG" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "VERSION=$VERSION" >> $GITHUB_ENV
           echo "Preparing release for $TAG"
 
@@ -111,7 +113,49 @@ jobs:
             --notes "${{ steps.notes.outputs.release_body }}" || true
 
   # ==========================================
-  # JOB 2: Build Matrix & Publish to GitHub
+  # JOB 2: Build the Linux bundle once (shared by all Linux packages)
+  # ==========================================
+  build-linux:
+    name: Build Linux bundle
+    needs: bump-and-tag
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.bump-and-tag.outputs.tag }}
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: 'crates -> target'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y \
+            clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libstdc++-12-dev
+
+      - name: Build Flutter App
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build linux --release
+
+      - name: Upload bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-bundle
+          path: app/build/linux/x64/release/bundle
+
+  # ==========================================
+  # JOB 3: Windows & macOS bundles
   # ==========================================
   release:
     name: Build & Release
@@ -123,10 +167,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: ubuntu-22.04
-            target_os: linux
-            asset_name: veyak-linux-x86_64.tar.gz
-            platform_key: linux-x86_64
           - platform: windows-latest
             target_os: windows
             asset_name: veyak-windows-x86_64.zip
@@ -155,24 +195,11 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt update
-          sudo apt install -y \
-            clang cmake ninja-build pkg-config \
-            libgtk-3-dev liblzma-dev libstdc++-12-dev
-
       - name: Build Flutter App
         working-directory: app
         run: |
           flutter pub get
           flutter build ${{ matrix.target_os }} --release
-
-      - name: Package Bundle (Linux)
-        if: runner.os == 'Linux'
-        working-directory: app/build/linux/x64/release
-        run: tar -czvf "$GITHUB_WORKSPACE/${{ matrix.asset_name }}" bundle
 
       - name: Package Bundle (macOS)
         if: runner.os == 'macOS'
@@ -207,6 +234,178 @@ jobs:
         with:
           name: manifest-${{ matrix.platform_key }}
           path: manifest-${{ matrix.platform_key }}.json
+
+  # ==========================================
+  # JOB 4: Linux distribution packages (deb / rpm / Arch / Nix tarball)
+  # ==========================================
+  package-linux:
+    name: Package Linux (${{ matrix.flavor }})
+    needs: [bump-and-tag, build-linux]
+    environment: Production
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Debian / Ubuntu
+          - flavor: deb
+            asset_name: veyak_${{ needs.bump-and-tag.outputs.version }}_amd64.deb
+            platform_key: linux-x86_64-deb
+          # RHEL / Fedora / CentOS
+          - flavor: rpm
+            asset_name: veyak-${{ needs.bump-and-tag.outputs.version }}-1.x86_64.rpm
+            platform_key: linux-x86_64-rpm
+          # Arch / Manjaro
+          - flavor: arch
+            asset_name: veyak-${{ needs.bump-and-tag.outputs.version }}-1-x86_64.pkg.tar.zst
+            platform_key: linux-x86_64-arch
+          # Plain tarball (also what the Nix package fetches)
+          - flavor: tarball
+            asset_name: veyak-linux-x86_64.tar.gz
+            platform_key: linux-x86_64
+
+    runs-on: ubuntu-22.04
+    container: ${{ matrix.flavor == 'rpm' && 'rockylinux:9' || matrix.flavor == 'arch' && 'archlinux:base' || null }}
+    # Note: GitHub-hosted runners only support containers on Linux jobs.
+
+    steps:
+      - uses: actions/checkout@v6
+        if: matrix.flavor != 'tarball'
+
+      - name: Download Linux bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-bundle
+          path: bundle
+
+      - name: Install packaging tools (deb / tarball)
+        if: matrix.flavor == 'deb' || matrix.flavor == 'tarball'
+        run: sudo apt update && sudo apt install -y dpkg-dev
+
+      - name: Install packaging tools (rpm)
+        if: matrix.flavor == 'rpm'
+        run: dnf install -y rpm-build
+
+      - name: Install packaging tools (arch)
+        if: matrix.flavor == 'arch'
+        run: pacman -Sy --noconfirm base-devel
+
+      - name: Build .deb (Debian/Ubuntu)
+        if: matrix.flavor == 'deb'
+        run: bash app/packaging/linux/build-deb.sh "${{ needs.bump-and-tag.outputs.version }}" bundle .
+
+      - name: Build .rpm (RHEL/Fedora)
+        if: matrix.flavor == 'rpm'
+        run: |
+          VERSION="${{ needs.bump-and-tag.outputs.version }}"
+          TOP=$(pwd)/rpmbuild
+          mkdir -p "$TOP"/{SOURCES,RPMS,SPECS}
+          cp -r bundle "$TOP/SOURCES/bundle"
+          cp app/packaging/linux/veyak.spec "$TOP/SPECS/"
+          cp app/packaging/linux/veyak.desktop app/assets/icon.png "$TOP/SOURCES/"
+          VEYAK_VERSION="$VERSION" rpmbuild -bb \
+            --define "_topdir $TOP" \
+            --define "_sourcedir $TOP/SOURCES" \
+            "$TOP/SPECS/veyak.spec"
+          cp "$TOP/RPMS/x86_64/"*.rpm "${{ matrix.asset_name }}"
+
+      - name: Build Arch package
+        if: matrix.flavor == 'arch'
+        run: |
+          # makepkg refuses to run as root; use a build user.
+          useradd -m builder
+          WORK=$(mktemp -d)
+          cp app/packaging/linux/PKGBUILD app/packaging/linux/veyak.desktop "$WORK/"
+          cp app/assets/icon.png "$WORK/"
+          cp -r bundle "$WORK/bundle"
+          chown -R builder:builder "$WORK"
+          cd "$WORK"
+          su builder -c "VEYAK_VERSION='${{ needs.bump-and-tag.outputs.version }}' makepkg -f --nodeps --skipinteg"
+          cp *.pkg.tar.zst "$GITHUB_WORKSPACE/${{ matrix.asset_name }}"
+
+      - name: Build tarball
+        if: matrix.flavor == 'tarball'
+        run: tar -czvf "${{ matrix.asset_name }}" bundle
+
+      - name: Upload Release Asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          TAG="${{ needs.bump-and-tag.outputs.tag }}"
+          gh release upload "$TAG" "${{ matrix.asset_name }}" --repo "$REPO" --clobber
+
+      - name: Write updater manifest entry
+        run: |
+          TAG="${{ needs.bump-and-tag.outputs.tag }}"
+          URL="https://github.com/$REPO/releases/download/$TAG/${{ matrix.asset_name }}"
+          jq -n --arg version "${TAG#v}" --arg url "$URL" \
+            '{version: $version, url: $url}' \
+            > "manifest-${{ matrix.platform_key }}.json"
+        env:
+          REPO: ${{ github.repository }}
+
+      - name: Upload manifest artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: manifest-${{ matrix.platform_key }}
+          path: manifest-${{ matrix.platform_key }}.json
+
+  # ==========================================
+  # JOB 5: Android APK
+  # ==========================================
+  android:
+    name: Build Android APK
+    needs: bump-and-tag
+    environment: Production
+    permissions:
+      contents: write
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.bump-and-tag.outputs.tag }}
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: 'crates -> target'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk
+
+      - name: Build Rust bridge for Android ABIs
+        run: |
+          cargo ndk \
+            -t arm64-v8a \
+            -t armeabi-v7a \
+            -t x86_64 \
+            -o app/android/app/src/main/jniLibs \
+            build -p veyak_bridge --release
+
+      - name: Build APK
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build apk --release
+
+      - name: Upload APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          TAG="${{ needs.bump-and-tag.outputs.tag }}"
+          cp app/build/app/outputs/flutter-apk/app-release.apk veyak-android.apk
+          gh release upload "$TAG" veyak-android.apk --repo "$REPO" --clobber
 
   # ==========================================
   # JOB 3: Publish latest.json updater manifest

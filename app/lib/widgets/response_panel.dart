@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -273,12 +272,11 @@ class _StatusBanner extends StatelessWidget {
   Future<void> _download(BuildContext context) async {
     final body = _downloadableBody;
     if (body == null) return;
-    final path = await FilePicker.platform.saveFile(
+    await FilePicker.saveFile(
       dialogTitle: 'Save response body',
       fileName: 'response.json',
+      bytes: Uint8List.fromList(utf8.encode(body)),
     );
-    if (path == null) return;
-    await File(path).writeAsString(body);
   }
 }
 

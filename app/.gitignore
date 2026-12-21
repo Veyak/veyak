@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Cross-compiled Rust bridge libraries (built by cargo-ndk in CI)
+android/app/src/main/jniLibs/

@@ -149,9 +149,8 @@ class _ImportModalState extends State<ImportModal> {
                 onPressed: _busy
                     ? null
                     : () async {
-                        final result =
-                            await FilePicker.platform.pickFiles();
-                        final path = result?.files.firstOrNull?.path;
+                        final file = await FilePicker.pickFile();
+                        final path = file?.path;
                         if (path == null) return;
                         await _run(() => ws.importFileContent(
                               path,

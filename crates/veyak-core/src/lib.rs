@@ -18,6 +18,10 @@ pub mod events;
 pub mod http;
 pub mod mcp;
 pub mod oauth;
+#[cfg(not(target_os = "android"))]
+pub mod scripting;
+#[cfg(target_os = "android")]
+#[path = "scripting_android.rs"]
 pub mod scripting;
 pub mod state;
 pub mod ws;
