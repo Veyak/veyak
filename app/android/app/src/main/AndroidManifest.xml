@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- An API studio needs the network. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="veyak"
         android:name="${applicationName}"

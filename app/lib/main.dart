@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:app_links/app_links.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -57,7 +58,14 @@ Future<void> main(List<String> args) async {
   }
 
   await BridgeLoader.ensureInitialized();
-  await api.coreInit();
+
+  // Android/iOS have no XDG app-data dir — CoreState::init_default() can't
+  // resolve one there, so pass the app's documents directory explicitly.
+  String? dataDir;
+  if (Platform.isAndroid || Platform.isIOS) {
+    dataDir = (await getApplicationDocumentsDirectory()).path;
+  }
+  await api.coreInit(dataDir: dataDir);
 
   final settingsStore = SettingsStore();
   final authStore = AuthStore();
