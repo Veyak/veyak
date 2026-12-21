@@ -528,5 +528,7 @@ jobs:
       - name: Upload latest.json to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
         run: |
-          gh release upload "${{ needs.bump-and-tag.outputs.tag }}" latest.json --clobber
+          # No checkout in this job: --repo is required (gh can't infer it).
+          gh release upload "${{ needs.bump-and-tag.outputs.tag }}" latest.json --repo "$REPO" --clobber
