@@ -165,11 +165,16 @@ jobs:
           flutter pub get
           flutter build linux --release
 
+      # The artifact store does not preserve the executable bit — ship the
+      # bundle as a tar so permissions survive the round-trip.
+      - name: Tar the bundle
+        run: tar -czf linux-bundle.tar.gz -C app/build/linux/x64/release bundle
+
       - name: Upload bundle artifact
         uses: actions/upload-artifact@v7
         with:
           name: linux-bundle
-          path: app/build/linux/x64/release/bundle
+          path: linux-bundle.tar.gz
 
   # ==========================================
   # JOB 3: Windows & macOS bundles
@@ -291,13 +296,14 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
-        if: matrix.flavor != 'tarball'
 
       - name: Download Linux bundle
         uses: actions/download-artifact@v8
         with:
           name: linux-bundle
-          path: bundle
+
+      - name: Extract bundle (restores permissions)
+        run: tar -xzf linux-bundle.tar.gz
 
       - name: Install packaging tools (deb / tarball)
         if: matrix.flavor == 'deb' || matrix.flavor == 'tarball'
@@ -350,6 +356,11 @@ jobs:
       - name: Build tarball
         if: matrix.flavor == 'tarball'
         run: tar -czvf "${{ matrix.asset_name }}" bundle
+
+      # Fail the build if the entry point lost its executable bit
+      # (regression guard for the artifact-store permission loss).
+      - name: Assert executables in package
+        run: bash app/packaging/linux/assert-executables.sh "${{ matrix.asset_name }}"
 
       # deb/tarball run directly on the Ubuntu VM (gh + jq available).
       # rpm/arch run in containers without gh/jq: they hand their package to

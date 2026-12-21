@@ -5,7 +5,7 @@ pkgver=${VEYAK_VERSION:-0.8.1}
 pkgrel=1
 pkgdesc="Blazing-fast, native, offline-first multi-protocol API studio"
 arch=('x86_64')
-url="https://github.com/iamdhakrey/veyak"
+url="https://github.com/Veyak/veyak"
 license=('custom:proprietary')
 depends=('gtk3')
 source=()
@@ -18,6 +18,14 @@ package() {
     # Bundle is staged at $srcdir/../bundle by the CI job.
     install -dm755 "$pkgdir/usr/lib/veyak"
     cp -r "$startdir/bundle"/* "$pkgdir/usr/lib/veyak/"
+
+    # The CI bundle round-trips through the artifact store, which does not
+    # preserve the executable bit — install the entry point explicitly
+    # instead of trusting cp's permissions, and restore +x on any other
+    # ELF executables the bundle ships.
+    install -m755 "$startdir/bundle/veyak" "$pkgdir/usr/lib/veyak/veyak"
+    find "$pkgdir/usr/lib/veyak" -type f ! -name '*.so*' \
+        -exec sh -c 'head -c 4 "$1" | grep -q "^.ELF" && chmod 0755 "$1"' _ {} \;
 
     install -dm755 "$pkgdir/usr/bin"
     ln -s ../lib/veyak/veyak "$pkgdir/usr/bin/veyak"
