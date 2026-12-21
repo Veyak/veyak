@@ -26,15 +26,12 @@ class _GrpcRequestPanelState extends State<GrpcRequestPanel> {
   _GrpcSection _section = _GrpcSection.message;
 
   Future<void> _pickProtoFiles(VartaStore varta) async {
-    final result = await FilePicker.platform.pickFiles(
+    final files = await FilePicker.pickFiles(
       dialogTitle: 'Select .proto files',
       type: FileType.custom,
       allowedExtensions: ['proto'],
-      allowMultiple: true,
     );
-    if (result == null) return;
-    final paths =
-        result.files.map((f) => f.path).whereType<String>().toList();
+    final paths = files.map((f) => f.path).whereType<String>().toList();
     if (paths.isNotEmpty) {
       await varta.loadGrpcProtoFiles(paths, const []);
     }

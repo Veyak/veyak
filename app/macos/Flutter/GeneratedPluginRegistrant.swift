@@ -6,7 +6,7 @@ import FlutterMacOS
 import Foundation
 
 import app_links
-import file_picker
+import file_picker_darwin
 import screen_retriever_macos
 import url_launcher_macos
 import window_manager

@@ -190,15 +190,14 @@ class _FileListEditor extends StatelessWidget {
   const _FileListEditor({required this.files, required this.onChanged});
 
   Future<void> _pick() async {
-    final result = await FilePicker.platform.pickFiles(allowMultiple: true);
-    if (result == null) return;
+    final picked = await FilePicker.pickFiles();
     final added = [
-      for (final f in result.files)
+      for (final f in picked)
         if (f.path != null)
           UploadedFile(
             id: newLocalId('file'),
             name: f.name,
-            sizeBytes: BigInt.from(f.size),
+            sizeBytes: BigInt.from(f.lengthSync() ?? 0),
             path: f.path!,
           ),
     ];

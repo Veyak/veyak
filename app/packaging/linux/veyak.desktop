@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Veyak
+Comment=Blazing-fast, native, offline-first multi-protocol API studio
+Exec=veyak
+Icon=veyak
+Type=Application
+Categories=Development;Network;
+Keywords=api;http;rest;graphql;grpc;websocket;
+StartupWMClass=com.example.veyak

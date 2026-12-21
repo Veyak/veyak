@@ -6,7 +6,7 @@ edition = "2024"
 [dependencies]
 ts-rs = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
-reqwest = { workspace = true,  features = ["json", "multipart", "query", "form", "native-tls"] }
+reqwest = { workspace = true,  features = ["json", "multipart", "query", "form", "rustls"] }
 flutter_rust_bridge = { version = "=2.13.0", optional = true }
 
 [features]

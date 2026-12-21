@@ -623,12 +623,12 @@ class _TypographySection extends StatelessWidget {
   });
 
   Future<void> _pickCustomFont(BuildContext context) async {
-    final result = await FilePicker.platform.pickFiles(
+    final file = await FilePicker.pickFile(
       dialogTitle: 'Select a font file',
       type: FileType.custom,
       allowedExtensions: ['ttf', 'otf', 'woff', 'woff2'],
     );
-    final path = result?.files.firstOrNull?.path;
+    final path = file?.path;
     if (path == null) return;
     final family =
         path.split(RegExp(r'[/\\]')).last.replaceAll(RegExp(r'\.[^.]+$'), '');
