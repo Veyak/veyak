@@ -1,0 +1,29 @@
+[package]
+name = "veyak_bridge"
+version = "0.8.1"
+description = "flutter_rust_bridge surface over veyak-core for the Flutter app"
+authors = ["Hrithik Dhakrey <dhakreyhrithik@gmail.com>"]
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+veyak-core = { path = "../veyak-core" }
+veyak-models = { path = "../veyak-models" }
+veyak-import-export = { path = "../veyak-import-export" }
+flutter_rust_bridge = "=2.13.0"
+reqwest = { workspace = true, features = ["json", "native-tls"] }
+tokio = { workspace = true, features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+log = "0.4.34"
+
+[features]
+default = []
+# Enabled by codegen while scanning: wakes the frb(ignore) markers in
+# veyak-models so its non-bridgable helper methods are skipped.
+frb-codegen = ["veyak-models/frb-codegen"]
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ['cfg(frb_expand)'] }

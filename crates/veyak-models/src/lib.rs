@@ -75,6 +75,7 @@ pub enum HttpMethod {
 }
 
 impl HttpMethod {
+    #[cfg_attr(feature = "frb-codegen", flutter_rust_bridge::frb(ignore))]
     pub fn as_reqwest(&self) -> reqwest::Method {
         match self {
             HttpMethod::Get => reqwest::Method::GET,
@@ -90,6 +91,7 @@ impl HttpMethod {
         }
     }
 
+    #[cfg_attr(feature = "frb-codegen", flutter_rust_bridge::frb(ignore))]
     pub fn as_str(&self) -> &'static str {
         match self {
             HttpMethod::Get => "GET",
@@ -300,7 +302,7 @@ pub struct ApiRequest {
 pub struct ApiResponse {
     pub status: u16,
     pub status_text: String,
-    pub time_ms: u128,
+    pub time_ms: u64,
     pub size_bytes: u64,
     pub headers: BTreeMap<String, String>,
     pub cookies: Vec<CookieRow>,
@@ -365,6 +367,7 @@ pub struct Folder {
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "camelCase")]
 #[ts(export, export_to = "models.ts")]
+#[cfg_attr(feature = "frb-codegen", flutter_rust_bridge::frb(non_opaque))]
 pub enum RequestItem {
     Http(ApiRequest),
     Grpc(GrpcRequest),
@@ -374,6 +377,7 @@ pub enum RequestItem {
 }
 
 impl RequestItem {
+    #[cfg_attr(feature = "frb-codegen", flutter_rust_bridge::frb(ignore))]
     pub fn id(&self) -> &str {
         match self {
             RequestItem::Http(r) => &r.id,
@@ -382,6 +386,7 @@ impl RequestItem {
         }
     }
 
+    #[cfg_attr(feature = "frb-codegen", flutter_rust_bridge::frb(ignore))]
     pub fn collection_id(&self) -> &str {
         match self {
             RequestItem::Http(r) => &r.collection_id,
@@ -390,6 +395,7 @@ impl RequestItem {
         }
     }
 
+    #[cfg_attr(feature = "frb-codegen", flutter_rust_bridge::frb(ignore))]
     pub fn folder_id(&self) -> Option<&str> {
         match self {
             RequestItem::Http(r) => r.folder_id.as_deref(),
@@ -554,6 +560,26 @@ impl Default for FontSettings {
     }
 }
 
+/// Embedded MCP (Model Context Protocol) server settings — when enabled the
+/// app itself serves MCP over HTTP on `127.0.0.1`, so AI agents and tools
+/// can drive the app without installing a separate binary.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "models.ts")]
+pub struct McpSettings {
+    pub enabled: bool,
+    pub port: u32,
+}
+
+impl Default for McpSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            port: 7331,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "models.ts")]
@@ -571,6 +597,8 @@ pub struct AppSettings {
     pub proxy_url: Option<String>,
     #[serde(default)]
     pub font: FontSettings,
+    #[serde(default)]
+    pub mcp: McpSettings,
 }
 
 impl Default for AppSettings {
@@ -583,6 +611,7 @@ impl Default for AppSettings {
             user_agent: format!("Veyak/{}", env!("CARGO_PKG_VERSION")),
             proxy_url: None,
             font: FontSettings::default(),
+            mcp: McpSettings::default(),
         }
     }
 }
@@ -905,6 +934,7 @@ pub enum GrpcMethodType {
 }
 
 impl GrpcMethodType {
+    #[cfg_attr(feature = "frb-codegen", flutter_rust_bridge::frb(ignore))]
     pub fn as_reqwest(&self) -> reqwest::Method {
         match self {
             GrpcMethodType::Unary => reqwest::Method::GET,
@@ -914,6 +944,7 @@ impl GrpcMethodType {
         }
     }
 
+    #[cfg_attr(feature = "frb-codegen", flutter_rust_bridge::frb(ignore))]
     pub fn as_str(&self) -> &'static str {
         match self {
             GrpcMethodType::Unary => "GET",
@@ -1040,7 +1071,7 @@ pub struct GrpcResponse {
     /// gRPC status code (e.g., 0 for OK, 14 for Unavailable)
     pub status: u16,
     pub status_text: String,
-    pub time_ms: u128,
+    pub time_ms: u64,
     pub size_bytes: u64,
     /// Response metadata (including trailing metadata)
     pub metadata: BTreeMap<String, String>,
@@ -1133,7 +1164,7 @@ impl Default for GraphQlRequest {
 pub struct GraphQlResponse {
     pub status: u16,
     pub status_text: String,
-    pub time_ms: u128,
+    pub time_ms: u64,
     pub size_bytes: u64,
     pub headers: BTreeMap<String, String>,
     /// Pretty-printed `data` field, or `None` if absent

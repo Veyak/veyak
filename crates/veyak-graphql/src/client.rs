@@ -64,7 +64,7 @@ pub async fn execute_graphql(
         .await
         .map_err(|e| AppError::GraphQlError(format!("GraphQL request failed: {e}")))?;
 
-    let time_ms = start.elapsed().as_millis();
+    let time_ms = start.elapsed().as_millis() as u64;
     let status = resp.status().as_u16();
     let status_text = resp
         .status()

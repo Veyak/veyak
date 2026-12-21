@@ -1,0 +1,12 @@
+rust_input: crate::api, veyak-models
+rust_root: ../crates/veyak-bridge
+dart_output: lib/bridge
+rust_features:
+  - frb-codegen
+web: false
+build_runner: true
+deps_check: false
+dart_format: false
+dart_fix: false
+auto_upgrade_dependency: false
+default_rust_opaque_codec: Moi

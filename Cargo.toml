@@ -1,6 +1,5 @@
 [workspace]
 members = [
-    "src-tauri",
     "crates/veyak-auth",
     "crates/veyak-models",
     "crates/veyak-db",
@@ -8,6 +7,9 @@ members = [
     "crates/veyak-grpc",
     "crates/veyak-graphql",
     "crates/veyak-import-export",
+    "crates/veyak-core",
+    "crates/veyak-bridge",
+    "crates/veyak-mcp",
 ]
 resolver = "2"
 
