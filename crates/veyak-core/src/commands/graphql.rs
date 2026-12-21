@@ -85,10 +85,8 @@ pub async fn graphql_execute(
     request: GraphQlRequest,
 ) -> AppResult<GraphQlResponse> {
     let settings = crate::db::settings::get_settings(&state.data_dir)?;
-    let vars = active_variable_map_for_collection(
-        &state.data_dir,
-        Some(request.collection_id.as_str()),
-    )?;
+    let vars =
+        active_variable_map_for_collection(&state.data_dir, Some(request.collection_id.as_str()))?;
     let resolved_url = interpolate(&request.url, &vars);
     let resolved_vars_str = interpolate(&request.variables, &vars);
     let resolved_op = request

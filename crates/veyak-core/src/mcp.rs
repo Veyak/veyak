@@ -180,7 +180,9 @@ async fn route(
         ("GET", "/health") => (
             "200 OK",
             "application/json",
-            json!({"status": "ok", "name": MCP_SERVER_NAME}).to_string().into_bytes(),
+            json!({"status": "ok", "name": MCP_SERVER_NAME})
+                .to_string()
+                .into_bytes(),
         ),
         ("POST", "/mcp") => {
             let msg: Value = match serde_json::from_slice(body) {
@@ -251,7 +253,10 @@ pub async fn handle_message(state: &CoreState, msg: Value) -> Option<Value> {
         "tools/call" => {
             let params = msg.get("params").cloned().unwrap_or(Value::Null);
             let name = params.get("name").and_then(Value::as_str).unwrap_or("");
-            let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            let args = params
+                .get("arguments")
+                .cloned()
+                .unwrap_or_else(|| json!({}));
             match call_tool(state, name, args).await {
                 Ok(text) => json!({
                     "jsonrpc": "2.0",
@@ -602,7 +607,9 @@ pub fn tool_descriptors() -> Value {
 }
 
 fn arg_str<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
-    args.get(key).and_then(Value::as_str).filter(|s| !s.is_empty())
+    args.get(key)
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
 }
 
 fn require_str(args: &Value, key: &str) -> Result<String, String> {
@@ -635,10 +642,7 @@ async fn resolve_workspace_id(state: &CoreState) -> Result<String, String> {
 
 /// Resolve a collection id from an optional argument, falling back to the
 /// active collection, then the first collection of the workspace.
-async fn resolve_collection_id(
-    state: &CoreState,
-    arg: Option<&str>,
-) -> Result<String, String> {
+async fn resolve_collection_id(state: &CoreState, arg: Option<&str>) -> Result<String, String> {
     if let Some(id) = arg {
         if !id.is_empty() {
             return Ok(id.to_string());
@@ -661,11 +665,7 @@ async fn resolve_collection_id(
 }
 
 /// Dispatch a `tools/call` invocation.
-pub async fn call_tool(
-    state: &CoreState,
-    name: &str,
-    args: Value,
-) -> Result<String, String> {
+pub async fn call_tool(state: &CoreState, name: &str, args: Value) -> Result<String, String> {
     match name {
         "get_active_state" => {
             let active = workspaces::get_active_state_full(state)
@@ -774,10 +774,9 @@ pub async fn call_tool(
         "list_environments" => {
             let collection_id =
                 resolve_collection_id(state, arg_str(&args, "collection_id")).await?;
-            let list =
-                environments::list_environments(state, None, Some(collection_id))
-                    .await
-                    .map_err(|e| e.to_string())?;
+            let list = environments::list_environments(state, None, Some(collection_id))
+                .await
+                .map_err(|e| e.to_string())?;
             pretty(&list)
         }
         "set_active_environment" => {
@@ -863,10 +862,9 @@ pub async fn call_tool(
             let collection_id =
                 resolve_collection_id(state, arg_str(&args, "collection_id")).await?;
             let parent = arg_str(&args, "parent_folder_id").map(str::to_string);
-            let folder =
-                collections::create_folder(state, collection_id, parent, name)
-                    .await
-                    .map_err(|e| e.to_string())?;
+            let folder = collections::create_folder(state, collection_id, parent, name)
+                .await
+                .map_err(|e| e.to_string())?;
             pretty(&folder)
         }
         "rename_folder" => {
@@ -905,10 +903,9 @@ pub async fn call_tool(
             let name = require_str(&args, "name")?;
             let collection_id =
                 resolve_collection_id(state, arg_str(&args, "collection_id")).await?;
-            let env =
-                environments::create_environment(state, None, collection_id, name)
-                    .await
-                    .map_err(|e| e.to_string())?;
+            let env = environments::create_environment(state, None, collection_id, name)
+                .await
+                .map_err(|e| e.to_string())?;
             pretty(&env)
         }
         "rename_environment" => {
@@ -965,10 +962,7 @@ pub async fn call_tool(
                             .and_then(Value::as_str)
                             .unwrap_or("")
                             .to_string(),
-                        enabled: v
-                            .get("enabled")
-                            .and_then(Value::as_bool)
-                            .unwrap_or(true),
+                        enabled: v.get("enabled").and_then(Value::as_bool).unwrap_or(true),
                         is_secret: v
                             .get("is_secret")
                             .or_else(|| v.get("isSecret"))

@@ -62,7 +62,8 @@ pub async fn create_collection(
 ) -> AppResult<Collection> {
     log::info!(
         "Creating collection '{}' in workspace '{}'",
-        name, workspaceid
+        name,
+        workspaceid
     );
     crate::db::collections::create_collection(&state.data_dir, &workspaceid, &name)
 }

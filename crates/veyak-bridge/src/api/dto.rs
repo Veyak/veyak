@@ -38,9 +38,7 @@ impl From<veyak_models::ApiResponse> for ApiResponseDto {
             body: r.body,
             console_output: r.console_output,
             test_results: r.test_results,
-            env_updates: r
-                .env_updates
-                .map(|m| m.into_iter().collect()),
+            env_updates: r.env_updates.map(|m| m.into_iter().collect()),
         }
     }
 }

@@ -358,10 +358,7 @@ pub fn clone_collection(dd: &DataDir, id: &str) -> AppResult<Collection> {
                 r.folder_id = remapped_folder;
             }
         }
-        write_yaml(
-            &dd.request_path(&ws_id, &new_collection.id, req.id()),
-            &req,
-        )?;
+        write_yaml(&dd.request_path(&ws_id, &new_collection.id, req.id()), &req)?;
     }
 
     // Clone collection environments if present.

@@ -13,9 +13,7 @@ pub async fn core_init(data_dir: Option<String>) -> Result<(), String> {
     crate::install_core(core)?;
 
     // Start the embedded MCP server if the saved settings enable it.
-    if let Ok(settings) =
-        veyak_core::commands::settings::get_settings(crate::core()).await
-    {
+    if let Ok(settings) = veyak_core::commands::settings::get_settings(crate::core()).await {
         veyak_core::mcp::sync_with_settings(crate::core(), &settings).await;
     }
     Ok(())

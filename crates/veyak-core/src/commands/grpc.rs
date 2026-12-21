@@ -84,10 +84,8 @@ pub async fn grpc_invoke(state: &CoreState, request: GrpcRequest) -> AppResult<G
     let validate_certificates = settings.verify_ssl_certificates;
     let start = Instant::now();
 
-    let vars = active_variable_map_for_collection(
-        &state.data_dir,
-        Some(request.collection_id.as_str()),
-    )?;
+    let vars =
+        active_variable_map_for_collection(&state.data_dir, Some(request.collection_id.as_str()))?;
     let resolved_url = interpolate(&request.url, &vars);
     let resolved_message = interpolate(&request.message, &vars);
     let resolved_meta_rows = interpolate_kv_rows(&request.metadata, &vars);
