@@ -279,7 +279,7 @@ fn migrate_ws_method(dd: &DataDir) {
     }
 
     if updated > 0 {
-        println!("[migration] Updated {updated} WS request(s) from GET to WS method");
+        log::info!("[migration] Updated {updated} WS request(s) from GET to WS method");
     }
 
     let _ = std::fs::write(&marker, "done");
@@ -351,7 +351,7 @@ fn migrate_request_http_type(dd: &DataDir) {
     }
 
     if updated > 0 {
-        println!("[migration] Add Request Type Http on  {updated} request(s)");
+        log::info!("[migration] Add Request Type Http on  {updated} request(s)");
     }
 
     let _ = std::fs::write(&marker, "done");
