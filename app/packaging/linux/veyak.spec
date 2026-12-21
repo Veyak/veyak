@@ -1,5 +1,8 @@
 # RPM spec for Veyak (RHEL/Fedora/CentOS). Built from the Flutter Linux
 # release bundle produced by `flutter build linux --release`.
+# Prebuilt stripped binaries: no debuginfo to extract (and a debuginfo
+# subpackage would make the CI's wildcard copy ambiguous).
+%global debug_package %{nil}
 Name:           veyak
 Version:        %{getenv:VEYAK_VERSION}
 Release:        1%{?dist}

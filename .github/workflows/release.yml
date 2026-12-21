@@ -4,6 +4,16 @@ on:
   pull_request:
     types: [closed]
     branches: [main]
+  # Manual re-release / repair: Actions → "Release on PR Merge" → Run workflow.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release (e.g. 0.9.0 — the v prefix is added)"
+        required: true
+      notes:
+        description: "Release notes (used instead of a PR description)"
+        required: false
+        default: ""
 
 jobs:
   # ==========================================
@@ -11,9 +21,10 @@ jobs:
   # ==========================================
   bump-and-tag:
     name: Bump Version & Create Tag
-    # ONLY run if the PR was actually merged (not just closed without merging)
-    # AND the source branch name started with "release/v"
-    if: github.event.pull_request.merged == true && startsWith(github.head_ref, 'release/v')
+    # Run when a release/v* PR is merged, or when dispatched manually.
+    if: >-
+      (github.event.pull_request.merged == true && startsWith(github.head_ref, 'release/v'))
+      || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -22,17 +33,23 @@ jobs:
       version: ${{ steps.extract.outputs.version }}
       release_body: ${{ steps.notes.outputs.release_body }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: main # Checkout main branch after merge
           fetch-depth: 0
 
-      - name: Extract Version from Branch Name
+      - name: Extract Version
         id: extract
         run: |
-          # Extracts "1.2.3" from "release/v1.2.3"
-          BRANCH_NAME="${{ github.head_ref }}"
-          VERSION="${BRANCH_NAME#release/v}"
+          # PR merge: extracts "1.2.3" from "release/v1.2.3".
+          # Manual dispatch: from the version input.
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION="${{ inputs.version }}"
+          else
+            BRANCH_NAME="${{ github.head_ref }}"
+            VERSION="${BRANCH_NAME#release/v}"
+          fi
+          VERSION="${VERSION#v}"
           TAG="v$VERSION"
 
           echo "tag=$TAG" >> $GITHUB_OUTPUT
@@ -73,7 +90,7 @@ jobs:
         id: notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RAW_PR_BODY: ${{ github.event.pull_request.body }}
+          RAW_PR_BODY: ${{ github.event.pull_request.body || inputs.notes }}
           REPO: ${{ github.repository }}
         run: |
           TAG="${{ steps.extract.outputs.tag }}"
@@ -120,7 +137,7 @@ jobs:
     needs: bump-and-tag
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.bump-and-tag.outputs.tag }}
 
@@ -149,7 +166,7 @@ jobs:
           flutter build linux --release
 
       - name: Upload bundle artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linux-bundle
           path: app/build/linux/x64/release/bundle
@@ -179,7 +196,7 @@ jobs:
     runs-on: ${{ matrix.platform }}
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           # Checkout the exact tag created in Job 1
           ref: ${{ needs.bump-and-tag.outputs.tag }}
@@ -214,6 +231,9 @@ jobs:
           Compress-Archive -Path app/build/windows/x64/runner/Release/* -DestinationPath "${{ matrix.asset_name }}"
 
       - name: Upload Release Asset
+        # bash explicitly: the default shell on Windows runners is pwsh,
+        # where `TAG="..."` is a syntax error.
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -230,7 +250,7 @@ jobs:
           $manifest | ConvertTo-Json | Out-File -Encoding utf8 "manifest-${{ matrix.platform_key }}.json"
 
       - name: Upload manifest artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: manifest-${{ matrix.platform_key }}
           path: manifest-${{ matrix.platform_key }}.json
@@ -270,11 +290,11 @@ jobs:
     # Note: GitHub-hosted runners only support containers on Linux jobs.
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         if: matrix.flavor != 'tarball'
 
       - name: Download Linux bundle
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: linux-bundle
           path: bundle
@@ -322,13 +342,20 @@ jobs:
           chown -R builder:builder "$WORK"
           cd "$WORK"
           su builder -c "VEYAK_VERSION='${{ needs.bump-and-tag.outputs.version }}' makepkg -f --nodeps --skipinteg"
-          cp *.pkg.tar.zst "$GITHUB_WORKSPACE/${{ matrix.asset_name }}"
+          # Exact name: makepkg may also emit a -debug package, which makes
+          # a wildcard cp ambiguous.
+          cp "veyak-${{ needs.bump-and-tag.outputs.version }}-1-x86_64.pkg.tar.zst" \
+            "$GITHUB_WORKSPACE/${{ matrix.asset_name }}"
 
       - name: Build tarball
         if: matrix.flavor == 'tarball'
         run: tar -czvf "${{ matrix.asset_name }}" bundle
 
-      - name: Upload Release Asset
+      # deb/tarball run directly on the Ubuntu VM (gh + jq available).
+      # rpm/arch run in containers without gh/jq: they hand their package to
+      # the publish job as an artifact instead.
+      - name: Upload Release Asset (deb / tarball)
+        if: matrix.flavor == 'deb' || matrix.flavor == 'tarball'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -336,7 +363,15 @@ jobs:
           TAG="${{ needs.bump-and-tag.outputs.tag }}"
           gh release upload "$TAG" "${{ matrix.asset_name }}" --repo "$REPO" --clobber
 
-      - name: Write updater manifest entry
+      - name: Upload package artifact (rpm / arch)
+        if: matrix.flavor == 'rpm' || matrix.flavor == 'arch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: package-${{ matrix.flavor }}
+          path: ${{ matrix.asset_name }}
+
+      - name: Write updater manifest entry (deb / tarball)
+        if: matrix.flavor == 'deb' || matrix.flavor == 'tarball'
         run: |
           TAG="${{ needs.bump-and-tag.outputs.tag }}"
           URL="https://github.com/$REPO/releases/download/$TAG/${{ matrix.asset_name }}"
@@ -346,8 +381,9 @@ jobs:
         env:
           REPO: ${{ github.repository }}
 
-      - name: Upload manifest artifact
-        uses: actions/upload-artifact@v4
+      - name: Upload manifest artifact (deb / tarball)
+        if: matrix.flavor == 'deb' || matrix.flavor == 'tarball'
+        uses: actions/upload-artifact@v7
         with:
           name: manifest-${{ matrix.platform_key }}
           path: manifest-${{ matrix.platform_key }}.json
@@ -361,11 +397,17 @@ jobs:
     environment: Production
     permissions:
       contents: write
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.bump-and-tag.outputs.tag }}
+
+      # Gradle 9.x needs Java 17+; the runner default is too old.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -408,20 +450,54 @@ jobs:
           gh release upload "$TAG" veyak-android.apk --repo "$REPO" --clobber
 
   # ==========================================
-  # JOB 3: Publish latest.json updater manifest
+  # FINAL JOB: Publish container-built packages + latest.json manifest
   # ==========================================
   publish-manifest:
-    name: Publish latest.json
-    needs: [bump-and-tag, release]
+    name: Publish packages & latest.json
+    needs: [bump-and-tag, release, package-linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - name: Download manifests
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: manifest-*
           merge-multiple: true
+
+      - name: Download container-built packages (rpm / arch)
+        uses: actions/download-artifact@v8
+        with:
+          pattern: package-*
+          merge-multiple: true
+
+      - name: Upload rpm / arch packages to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          TAG="${{ needs.bump-and-tag.outputs.tag }}"
+          for pkg in *.rpm *.pkg.tar.zst; do
+            [ -e "$pkg" ] || continue
+            gh release upload "$TAG" "$pkg" --repo "$REPO" --clobber
+          done
+
+      - name: Write rpm / arch manifest fragments
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          TAG="${{ needs.bump-and-tag.outputs.tag }}"
+          VERSION="${{ needs.bump-and-tag.outputs.version }}"
+          for pkg in *.rpm *.pkg.tar.zst; do
+            [ -e "$pkg" ] || continue
+            case "$pkg" in
+              *.rpm) key="linux-x86_64-rpm" ;;
+              *.pkg.tar.zst) key="linux-x86_64-arch" ;;
+            esac
+            URL="https://github.com/$REPO/releases/download/$TAG/$pkg"
+            jq -n --arg version "$VERSION" --arg url "$URL" \
+              '{version: $version, url: $url}' > "manifest-$key.json"
+          done
 
       - name: Build latest.json
         env:

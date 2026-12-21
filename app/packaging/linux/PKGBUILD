@@ -10,6 +10,9 @@ license=('custom:proprietary')
 depends=('gtk3')
 source=()
 noextract=()
+# The bundle ships prebuilt stripped binaries — there is no debuginfo to
+# split, and the debug package makes `cp *.pkg.tar.zst` ambiguous in CI.
+options=('!debug')
 
 package() {
     # Bundle is staged at $srcdir/../bundle by the CI job.
