@@ -1,0 +1,16 @@
+[package]
+name = "veyak-mcp"
+version = "0.8.1"
+description = "MCP (Model Context Protocol) server for Veyak — lets AI agents and tools drive the app's workspaces, collections, requests, environments and history over stdio"
+authors = ["Hrithik Dhakrey <dhakreyhrithik@gmail.com>"]
+edition = "2021"
+
+[dependencies]
+veyak-core = { path = "../veyak-core" }
+veyak-models = { path = "../veyak-models" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ['cfg(frb_expand)'] }

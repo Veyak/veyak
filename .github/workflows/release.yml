@@ -33,34 +33,35 @@ jobs:
           BRANCH_NAME="${{ github.head_ref }}"
           VERSION="${BRANCH_NAME#release/v}"
           TAG="v$VERSION"
-          
+
           echo "tag=$TAG" >> $GITHUB_OUTPUT
           echo "VERSION=$VERSION" >> $GITHUB_ENV
           echo "Preparing release for $TAG"
 
       - name: Update Version in Files
         run: |
-          jq --arg v "$VERSION" '.version = $v' package.json > package.tmp.json
-          mv package.tmp.json package.json
-          
-          jq --arg v "$VERSION" '.version = $v' src-tauri/tauri.conf.json > tauri.tmp.json
-          mv tauri.tmp.json src-tauri/tauri.conf.json
-          
-          sed -i -e "0,/^version = .*/s/^version = .*/version = \"$VERSION\"/" src-tauri/Cargo.toml
+          # Flutter app version (pubspec: "version: X.Y.Z+BUILD")
+          sed -i -e "0,/^version: .*/s/^version: .*/version: $VERSION+1/" app/pubspec.yaml
+          # Rust crates
+          sed -i -e "0,/^version = .*/s/^version = .*/version = \"$VERSION\"/" crates/veyak-bridge/Cargo.toml
+          sed -i -e "0,/^version = .*/s/^version = .*/version = \"$VERSION\"/" crates/veyak-core/Cargo.toml
+          sed -i -e "0,/^version = .*/s/^version = .*/version = \"$VERSION\"/" crates/veyak-mcp/Cargo.toml
+          # In-app updater's current-version constant
+          sed -i -e "s/static const String currentVersion = '.*';/static const String currentVersion = '$VERSION';/" app/lib/state/update_store.dart
 
       - name: Commit Bump and Push Tag
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          
-          git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml
-          
+
+          git add app/pubspec.yaml crates/veyak-bridge/Cargo.toml crates/veyak-core/Cargo.toml crates/veyak-mcp/Cargo.toml app/lib/state/update_store.dart
+
           # Only commit if files actually changed to prevent failure
           if ! git diff-index --quiet HEAD; then
             git commit -m "chore: bump version to ${{ env.VERSION }} [skip ci]"
             git push origin main
           fi
-          
+
           # Create and push the Git Tag
           TAG="${{ steps.extract.outputs.tag }}"
           git tag -f "$TAG"
@@ -113,11 +114,17 @@ jobs:
       matrix:
         include:
           - platform: ubuntu-22.04
-            args: ""
+            target_os: linux
+            asset_name: veyak-linux-x86_64.tar.gz
+            platform_key: linux-x86_64
           - platform: windows-latest
-            args: ""
+            target_os: windows
+            asset_name: veyak-windows-x86_64.zip
+            platform_key: windows-x86_64
           - platform: macos-latest
-            args: --target aarch64-apple-darwin
+            target_os: macos
+            asset_name: veyak-macos-aarch64.tar.gz
+            platform_key: darwin-aarch64
 
     runs-on: ${{ matrix.platform }}
 
@@ -127,40 +134,119 @@ jobs:
           # Checkout the exact tag created in Job 1
           ref: ${{ needs.bump-and-tag.outputs.tag }}
 
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: 'src-tauri -> target'
+          workspaces: 'crates -> target'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
 
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt update
           sudo apt install -y \
-            libwebkit2gtk-4.1-dev \
-            libappindicator3-dev \
-            librsvg2-dev \
-            patchelf
+            clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libstdc++-12-dev
 
-      - name: Install Bun Dependencies
-        run: bun install --frozen-lockfile
+      - name: Build Flutter App
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build ${{ matrix.target_os }} --release
 
-      - name: Build and Release Tauri App
-        uses: tauri-apps/tauri-action@v0
+      - name: Package Bundle (Linux)
+        if: runner.os == 'Linux'
+        working-directory: app/build/linux/x64/release
+        run: tar -czvf "$GITHUB_WORKSPACE/${{ matrix.asset_name }}" bundle
+
+      - name: Package Bundle (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          cd app/build/macos/Build/Products/Release
+          tar -czvf "$GITHUB_WORKSPACE/${{ matrix.asset_name }}" *.app
+
+      - name: Package Bundle (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Compress-Archive -Path app/build/windows/x64/runner/Release/* -DestinationPath "${{ matrix.asset_name }}"
+
+      - name: Upload Release Asset
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          TAG="${{ needs.bump-and-tag.outputs.tag }}"
+          gh release upload "$TAG" "${{ matrix.asset_name }}" --repo "$REPO" --clobber || \
+            gh release create "$TAG" --title "Release $TAG" --notes "" "${{ matrix.asset_name }}" --repo "$REPO"
+
+      - name: Write updater manifest entry
+        shell: pwsh
+        run: |
+          $tag = "${{ needs.bump-and-tag.outputs.tag }}"
+          $url = "https://github.com/${{ github.repository }}/releases/download/$tag/${{ matrix.asset_name }}"
+          $manifest = @{ version = $tag.TrimStart('v'); url = $url }
+          $manifest | ConvertTo-Json | Out-File -Encoding utf8 "manifest-${{ matrix.platform_key }}.json"
+
+      - name: Upload manifest artifact
+        uses: actions/upload-artifact@v4
         with:
-          # Tie the release artifacts to the newly pushed tag
-          tagName: ${{ needs.bump-and-tag.outputs.tag }}
-          releaseName: "Release ${{ needs.bump-and-tag.outputs.tag }}"
-          releaseDraft: false
-          prerelease: false
-          releaseBody: ${{ needs.bump-and-tag.outputs.release_body }}
-          args: ${{ matrix.args }}
+          name: manifest-${{ matrix.platform_key }}
+          path: manifest-${{ matrix.platform_key }}.json
+
+  # ==========================================
+  # JOB 3: Publish latest.json updater manifest
+  # ==========================================
+  publish-manifest:
+    name: Publish latest.json
+    needs: [bump-and-tag, release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download manifests
+        uses: actions/download-artifact@v4
+        with:
+          pattern: manifest-*
+          merge-multiple: true
+
+      - name: Build latest.json
+        env:
+          TAG: ${{ needs.bump-and-tag.outputs.tag }}
+          NOTES: ${{ needs.bump-and-tag.outputs.release_body }}
+          REPO: ${{ github.repository }}
+        run: |
+          VERSION="${TAG#v}"
+          DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+
+          python3 - <<EOF
+          import json, glob, os
+
+          platforms = {}
+          for path in glob.glob("manifest-*.json"):
+              with open(path) as f:
+                  entry = json.load(f)
+              key = os.path.basename(path)[len("manifest-"):-len(".json")]
+              platforms[key] = {"url": entry["url"]}
+
+          manifest = {
+              "version": os.environ["VERSION"],
+              "notes": os.environ["NOTES"],
+              "pub_date": os.environ["DATE"],
+              "platforms": platforms,
+          }
+          with open("latest.json", "w") as f:
+              json.dump(manifest, f, indent=2)
+          EOF
+          cat latest.json
+
+      - name: Upload latest.json to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ needs.bump-and-tag.outputs.tag }}" latest.json --clobber

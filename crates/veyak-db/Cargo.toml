@@ -10,3 +10,4 @@ serde_yaml = "0.9.34"
 uuid = { version = "1.24.1", features = ["v4"] }
 veyak-models = {path= "../veyak-models"}
 veyak-error = {path= "../veyak-error"}
+log = "0.4.34"
