@@ -30,9 +30,9 @@ class UpdateInfo {
 /// manual replacement — the GUI states of the original remain identical.
 class UpdateStore extends ChangeNotifier {
   static const String endpoint =
-      'https://github.com/iamdhakrey/veyak/releases/latest/download/latest.json';
+      'https://github.com/Veyak/veyak/releases/latest/download/latest.json';
   static const String releasesPage =
-      'https://github.com/iamdhakrey/veyak/releases/latest';
+      'https://github.com/Veyak/veyak/releases/latest';
 
   /// Keep in sync with `app/pubspec.yaml` (version: 0.8.1+1).
   static const String currentVersion = '0.8.1';
