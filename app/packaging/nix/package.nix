@@ -54,8 +54,8 @@ stdenv.mkDerivation rec {
     ln -s $out/lib/veyak/veyak $out/bin/veyak
 
     mkdir -p $out/share/applications $out/share/icons/hicolor/256x256/apps
-    cp ${../linux/veyak.desktop} $out/share/applications/veyak.desktop
-    substituteInPlace $out/share/applications/veyak.desktop \
+    cp ${../linux/com.iamdhakrey.veyak.desktop} $out/share/applications/com.iamdhakrey.veyak.desktop
+    substituteInPlace $out/share/applications/com.iamdhakrey.veyak.desktop \
       --replace-fail "Exec=veyak" "Exec=$out/bin/veyak"
     cp ${../../assets/icon.png} $out/share/icons/hicolor/256x256/apps/veyak.png
 

@@ -329,7 +329,7 @@ jobs:
           mkdir -p "$TOP"/{SOURCES,RPMS,SPECS}
           cp -r bundle "$TOP/SOURCES/bundle"
           cp app/packaging/linux/veyak.spec "$TOP/SPECS/"
-          cp app/packaging/linux/veyak.desktop app/assets/icon.png "$TOP/SOURCES/"
+          cp app/packaging/linux/com.iamdhakrey.veyak.desktop app/assets/icon.png "$TOP/SOURCES/"
           VEYAK_VERSION="$VERSION" rpmbuild -bb \
             --define "_topdir $TOP" \
             --define "_sourcedir $TOP/SOURCES" \
@@ -342,7 +342,7 @@ jobs:
           # makepkg refuses to run as root; use a build user.
           useradd -m builder
           WORK=$(mktemp -d)
-          cp app/packaging/linux/PKGBUILD app/packaging/linux/veyak.desktop "$WORK/"
+          cp app/packaging/linux/PKGBUILD app/packaging/linux/com.iamdhakrey.veyak.desktop "$WORK/"
           cp app/assets/icon.png "$WORK/"
           cp -r bundle "$WORK/bundle"
           chown -R builder:builder "$WORK"

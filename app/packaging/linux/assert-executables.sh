@@ -43,6 +43,8 @@ case "$PKG" in
         dump=$(rpm -qp --dump "$PKG")
         mode=$(awk '$1 == "/usr/lib/veyak/veyak" {print $5}' <<< "$dump")
         [[ -n "$mode" ]] || fail "/usr/lib/veyak/veyak not found in $PKG"
+        # rpm prints the mode with a leading zero (0100755) — normalize.
+        mode="${mode#0}"
         [[ "$mode" == "100755" ]] \
             || fail "/usr/lib/veyak/veyak mode is $mode, want 100755 in $PKG"
         grep -qE '^/usr/bin/veyak .*\.\./lib/veyak/veyak$' <<< "$dump" \

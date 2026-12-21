@@ -33,7 +33,10 @@ static void my_application_activate(GApplication* application) {
   // gtk_header_bar_set_show_close_button(header_bar, TRUE);
   // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
 
-  gtk_window_set_title(window, "veyak");
+  gtk_window_set_title(window, "Veyak");
+  // Match the installed hicolor icon so the window shows it even when the
+  // desktop-file association is unavailable (e.g. running from a tarball).
+  gtk_window_set_icon_name(window, "veyak");
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

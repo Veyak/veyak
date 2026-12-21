@@ -17,7 +17,7 @@ mkdir -p "$ROOT/DEBIAN" \
 
 cp -r "$BUNDLE"/* "$ROOT/usr/lib/veyak/"
 ln -s ../lib/veyak/veyak "$ROOT/usr/bin/veyak"
-cp "$(dirname "$0")/veyak.desktop" "$ROOT/usr/share/applications/veyak.desktop"
+cp "$(dirname "$0")/com.iamdhakrey.veyak.desktop" "$ROOT/usr/share/applications/com.iamdhakrey.veyak.desktop"
 cp "$(dirname "$0")/../../assets/icon.png" "$ROOT/usr/share/icons/hicolor/256x256/apps/veyak.png"
 
 INSTALLED_SIZE=$(du -sk "$ROOT/usr" | cut -f1)

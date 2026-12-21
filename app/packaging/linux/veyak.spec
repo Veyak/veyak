@@ -29,13 +29,13 @@ mkdir -p %{buildroot}/usr/share/icons/hicolor/256x256/apps
 
 cp -r %{_sourcedir}/bundle/* %{buildroot}/usr/lib/veyak/
 ln -s ../lib/veyak/veyak %{buildroot}/usr/bin/veyak
-cp %{_sourcedir}/veyak.desktop %{buildroot}/usr/share/applications/veyak.desktop
+cp %{_sourcedir}/com.iamdhakrey.veyak.desktop %{buildroot}/usr/share/applications/com.iamdhakrey.veyak.desktop
 cp %{_sourcedir}/icon.png %{buildroot}/usr/share/icons/hicolor/256x256/apps/veyak.png
 
 %files
 /usr/lib/veyak
 /usr/bin/veyak
-/usr/share/applications/veyak.desktop
+/usr/share/applications/com.iamdhakrey.veyak.desktop
 /usr/share/icons/hicolor/256x256/apps/veyak.png
 
 %changelog

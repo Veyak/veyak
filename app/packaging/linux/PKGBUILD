@@ -30,8 +30,8 @@ package() {
     install -dm755 "$pkgdir/usr/bin"
     ln -s ../lib/veyak/veyak "$pkgdir/usr/bin/veyak"
 
-    install -Dm644 "$startdir/veyak.desktop" \
-        "$pkgdir/usr/share/applications/veyak.desktop"
+    install -Dm644 "$startdir/com.iamdhakrey.veyak.desktop" \
+        "$pkgdir/usr/share/applications/com.iamdhakrey.veyak.desktop"
     install -Dm644 "$startdir/icon.png" \
         "$pkgdir/usr/share/icons/hicolor/256x256/apps/veyak.png"
 }
