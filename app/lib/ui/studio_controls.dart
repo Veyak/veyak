@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart'
+import 'package:cupertino_ui/cupertino_ui.dart'
     show
         CupertinoAdaptiveTextSelectionToolbar,
-        CupertinoIcons,
         cupertinoDesktopTextSelectionHandleControls;
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/services.dart' show TextInputAction;
 import 'package:flutter/widgets.dart';
 

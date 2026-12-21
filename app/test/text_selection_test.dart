@@ -52,6 +52,25 @@ void main() {
     expect(editable.focusNode.hasFocus, isTrue);
   });
 
+  testWidgets('StudioSelectableText right-click shows the copy menu',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      _wrap(StudioSelectableText('right click me')),
+    );
+
+    await tester.tap(
+      find.byType(StudioSelectableText),
+      buttons: kSecondaryMouseButton,
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.takeException(),
+      isNull,
+      reason: 'the context menu must build without missing localizations',
+    );
+  });
+
   testWidgets('StudioField focuses on tap', (WidgetTester tester) async {
     await tester.pumpWidget(
       _wrap(const StudioField(hint: 'Enter URL')),
