@@ -1,6 +1,6 @@
 [package]
 name = "veyak-core"
-version = "0.8.1"
+version = "0.9.0"
 description = "Frontend-agnostic core of the Veyak API studio (state, engines, command logic)"
 authors = ["Hrithik Dhakrey <dhakreyhrithik@gmail.com>"]
 edition = "2021"

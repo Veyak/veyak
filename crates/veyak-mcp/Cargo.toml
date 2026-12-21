@@ -1,6 +1,6 @@
 [package]
 name = "veyak-mcp"
-version = "0.8.1"
+version = "0.9.0"
 description = "MCP (Model Context Protocol) server for Veyak — lets AI agents and tools drive the app's workspaces, collections, requests, environments and history over stdio"
 authors = ["Hrithik Dhakrey <dhakreyhrithik@gmail.com>"]
 edition = "2021"

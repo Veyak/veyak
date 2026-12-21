@@ -35,7 +35,7 @@ class UpdateStore extends ChangeNotifier {
       'https://github.com/Veyak/veyak/releases/latest';
 
   /// Keep in sync with `app/pubspec.yaml` (version: 0.8.1+1).
-  static const String currentVersion = '0.8.1';
+  static const String currentVersion = '0.9.0';
 
   UpdateStore() {
     // Mirror the original behaviour: check shortly after app start.

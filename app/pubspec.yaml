@@ -1,7 +1,7 @@
 name: veyak
 description: Blazing-fast, native, offline-first multi-protocol API studio built with Flutter & Rust.
 publish_to: none
-version: 0.8.1+1
+version: 0.9.0+1
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
