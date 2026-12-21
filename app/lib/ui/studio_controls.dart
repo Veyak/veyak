@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show
+        CupertinoAdaptiveTextSelectionToolbar,
+        cupertinoDesktopTextSelectionHandleControls;
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/services.dart' show TextInputAction;
 import 'package:flutter/widgets.dart';
@@ -1482,7 +1486,12 @@ class StudioPlaceholder extends StatelessWidget {
 
 class _SpanController extends TextEditingController {
   final InlineSpan span;
-  _SpanController(this.span);
+
+  // The controller value must carry the plain text — EditableText validates
+  // selections against `value.text`, so an empty value clamps every
+  // selection to collapsed(0) and copies nothing (material's
+  // SelectableText does the same `super(text: textSpan.toPlainText())`).
+  _SpanController(this.span) : super(text: span.toPlainText());
 
   @override
   TextSpan buildTextSpan({
@@ -1519,9 +1528,27 @@ class StudioSelectableText extends StatefulWidget {
   State<StudioSelectableText> createState() => _StudioSelectableTextState();
 }
 
-class _StudioSelectableTextState extends State<StudioSelectableText> {
+class _StudioSelectableTextState extends State<StudioSelectableText>
+    implements TextSelectionGestureDetectorBuilderDelegate {
   late TextEditingController _controller = _SpanController(widget._span);
   final FocusNode _focus = FocusNode();
+
+  // Bare EditableText has no widget-level selection gestures — only the
+  // render object's tap recognizer — so drag-select, double-tap word select
+  // and the right-click copy menu never worked. Wrap it with the same
+  // gesture-detector builder material's SelectableText uses.
+  late final TextSelectionGestureDetectorBuilder _gestureBuilder =
+      TextSelectionGestureDetectorBuilder(delegate: this);
+
+  @override
+  final GlobalKey<EditableTextState> editableTextKey =
+      GlobalKey<EditableTextState>();
+
+  @override
+  bool get forcePressEnabled => false;
+
+  @override
+  bool get selectionEnabled => true;
 
   @override
   void didUpdateWidget(StudioSelectableText oldWidget) {
@@ -1542,15 +1569,25 @@ class _StudioSelectableTextState extends State<StudioSelectableText> {
   @override
   Widget build(BuildContext context) {
     final t = context.studio;
-    return EditableText(
-      controller: _controller,
-      focusNode: _focus,
-      readOnly: true,
-      style: t.monoStyle,
-      cursorColor: t.primary,
-      backgroundCursorColor: t.textMuted,
-      selectionColor: t.primary.withAlpha(70),
-      maxLines: null,
+    return _gestureBuilder.buildGestureDetector(
+      behavior: HitTestBehavior.translucent,
+      child: EditableText(
+        key: editableTextKey,
+        controller: _controller,
+        focusNode: _focus,
+        readOnly: true,
+        rendererIgnoresPointer: true,
+        style: t.monoStyle,
+        cursorColor: t.primary,
+        backgroundCursorColor: t.textMuted,
+        selectionColor: t.primary.withAlpha(70),
+        selectionControls: cupertinoDesktopTextSelectionHandleControls,
+        contextMenuBuilder: (context, editableTextState) =>
+            CupertinoAdaptiveTextSelectionToolbar.editableText(
+          editableTextState: editableTextState,
+        ),
+        maxLines: null,
+      ),
     );
   }
 }
