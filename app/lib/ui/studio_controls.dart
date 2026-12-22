@@ -276,8 +276,16 @@ class _StudioTooltipState extends State<StudioTooltip> {
   }
 
   void _hide() {
-    _entry?.remove();
+    final entry = _entry;
     _entry = null;
+    if (entry == null) return;
+    // Defer removal like _show defers insertion: pointer-exit can arrive
+    // mid-layout (the widget moved out from under the cursor during a
+    // rebuild), and removing an OverlayEntry then trips the semantics
+    // assertions (!semantics.parentDataDirty flood).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      entry.remove();
+    });
   }
 
   @override
@@ -1542,6 +1550,39 @@ class _StudioSelectableTextState extends State<StudioSelectableText> {
   @override
   Widget build(BuildContext context) {
     final t = context.studio;
+    // EditableText with maxLines: null expands to the max height
+    // constraint — infinite inside a SingleChildScrollView, which throws
+    // "RenderEditable was given an infinite size" and floods semantics
+    // assertions. Measure the span and hand it a bounded height instead.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: widget._span,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        );
+        if (constraints.maxWidth.isFinite) {
+          // Bounded width (wrap mode): wrap to fit, height = content.
+          painter.layout(maxWidth: constraints.maxWidth);
+          return SizedBox(
+            width: constraints.maxWidth,
+            height: painter.height,
+            child: _editable(t),
+          );
+        }
+        // Unbounded width (horizontal scroll, wrap off): measure the
+        // natural width so the field gets finite constraints.
+        painter.layout();
+        return SizedBox(
+          width: painter.width,
+          height: painter.height,
+          child: _editable(t),
+        );
+      },
+    );
+  }
+
+  Widget _editable(StudioTheme t) {
     return EditableText(
       controller: _controller,
       focusNode: _focus,
