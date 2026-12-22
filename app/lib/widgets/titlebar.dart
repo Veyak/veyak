@@ -26,6 +26,10 @@ class _StudioTitleBarState extends State<StudioTitleBar> with WindowListener {
   bool get _isDesktop =>
       Platform.isLinux || Platform.isMacOS || Platform.isWindows;
 
+  /// macOS keeps its native traffic-light buttons (close/min/max, left side)
+  /// even with TitleBarStyle.hidden — custom controls would duplicate them.
+  bool get _needsCustomWindowControls => Platform.isLinux || Platform.isWindows;
+
   @override
   void initState() {
     super.initState();
@@ -76,7 +80,9 @@ class _StudioTitleBarState extends State<StudioTitleBar> with WindowListener {
           children: [
             Row(
               children: [
-                const SizedBox(width: 12),
+                // On macOS the native traffic-light buttons overlay the left
+                // ~78px of the titlebar — keep content clear of them.
+                SizedBox(width: Platform.isMacOS ? 78 : 12),
                 // Brand mark
                 ClipRRect(
                   borderRadius: BorderRadius.circular(5),
@@ -132,7 +138,7 @@ class _StudioTitleBarState extends State<StudioTitleBar> with WindowListener {
                 const SizedBox(width: 4),
                 _AccountButton(auth: auth),
                 const SizedBox(width: 4),
-                if (_isDesktop) ...[
+                if (_needsCustomWindowControls) ...[
                   _WindowButton(
                     icon: CupertinoIcons.minus,
                     onTap: () => windowManager.minimize(),
