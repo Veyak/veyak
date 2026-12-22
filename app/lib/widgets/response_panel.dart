@@ -290,7 +290,6 @@ class _BodyView extends StatefulWidget {
 
 class _BodyViewState extends State<_BodyView> {
   bool _pretty = true;
-  bool _wrap = true;
   bool _copied = false;
 
   String _format(String raw) {
@@ -326,7 +325,7 @@ class _BodyViewState extends State<_BodyView> {
     final isJson = lang == CodeLanguage.json;
 
     final content = Container(
-      width: _wrap ? double.infinity : null,
+      width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: t.bg,
@@ -353,11 +352,6 @@ class _BodyViewState extends State<_BodyView> {
                   onSelect: (v) => setState(() => _pretty = v),
                 ),
               const SizedBox(width: 8),
-              StudioChip(
-                label: 'Wrap',
-                selected: _wrap,
-                onTap: () => setState(() => _wrap = !_wrap),
-              ),
               const Spacer(),
               StudioIconButton(
                 icon: _copied
@@ -380,12 +374,7 @@ class _BodyViewState extends State<_BodyView> {
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(12),
-            child: _wrap
-                ? content
-                : SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: content,
-                  ),
+            child: content,
           ),
         ),
       ],
