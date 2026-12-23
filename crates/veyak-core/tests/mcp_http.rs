@@ -113,6 +113,83 @@ async fn http_modern_and_legacy_flows() {
     assert!(body["result"].get("resultType").is_none());
     assert!(!body["result"]["tools"].as_array().unwrap().is_empty());
 
+    // Modern resources/list — static veyak:// resources with cache hints.
+    let resp = client
+        .post(&url)
+        .header("Accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", MODERN)
+        .header("Mcp-Method", "resources/list")
+        .json(&modern_body(9, "resources/list"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), 200);
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["result"]["resultType"], "complete");
+    let resources = body["result"]["resources"].as_array().unwrap();
+    assert_eq!(resources.len(), 4);
+    assert!(resources.iter().any(|r| r["uri"] == "veyak://workspaces"));
+
+    // Modern resources/templates/list — entity-scoped URI templates.
+    let resp = client
+        .post(&url)
+        .header("Accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", MODERN)
+        .header("Mcp-Method", "resources/templates/list")
+        .json(&modern_body(10, "resources/templates/list"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), 200);
+    let body: Value = resp.json().await.unwrap();
+    let templates = body["result"]["resourceTemplates"].as_array().unwrap();
+    assert_eq!(templates.len(), 7);
+
+    // Modern resources/read — a static resource.
+    let resp = client
+        .post(&url)
+        .header("Accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", MODERN)
+        .header("Mcp-Method", "resources/read")
+        .header("Mcp-Name", "veyak://workspaces")
+        .json(&json!({
+            "jsonrpc": "2.0", "id": 11, "method": "resources/read",
+            "params": {
+                "_meta": { PV: MODERN, CC: {} },
+                "uri": "veyak://workspaces",
+            },
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), 200);
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["result"]["resultType"], "complete");
+    let contents = body["result"]["contents"].as_array().unwrap();
+    assert_eq!(contents[0]["uri"], "veyak://workspaces");
+    assert!(contents[0]["text"].as_str().unwrap().starts_with('['));
+
+    // Unknown resource URI → Invalid params (-32602), per the 2026-07-28
+    // error-code policy.
+    let resp = client
+        .post(&url)
+        .header("Accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", MODERN)
+        .header("Mcp-Method", "resources/read")
+        .header("Mcp-Name", "veyak://nope")
+        .json(&json!({
+            "jsonrpc": "2.0", "id": 12, "method": "resources/read",
+            "params": {
+                "_meta": { PV: MODERN, CC: {} },
+                "uri": "veyak://nope",
+            },
+        }))
+        .send()
+        .await
+        .unwrap();
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["error"]["code"], -32602);
+
     if let Some(handle) = state.mcp_server.lock().await.take() {
         handle.stop().await;
     }

@@ -11,6 +11,10 @@
 //! (`$XDG_DATA_HOME/com.iamdhakrey.veyak` / `%APPDATA%/com.iamdhakrey.veyak`
 //! / `~/Library/Application Support/com.iamdhakrey.veyak`).
 
+// The MCP tool catalog is one large `serde_json::json!` literal; the default
+// macro recursion limit (128) is not enough for it.
+#![recursion_limit = "256"]
+
 pub mod commands;
 pub mod db;
 pub mod deep_link;

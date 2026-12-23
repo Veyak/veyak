@@ -23,8 +23,9 @@
 
 use rmcp::model::{
     CacheScope, CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock,
-    Implementation, ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig,
-    Tool,
+    Implementation, ListResourceTemplatesResult, ListResourcesResult, ListToolsResult,
+    PaginatedRequestParams, ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult,
+    Resource, ResourceContents, ResourceTemplate, ServerCapabilities, ServerConfig, Tool,
 };
 use rmcp::service::RequestContext;
 use rmcp::transport::streamable_http_server::{
@@ -39,7 +40,7 @@ use tokio_util::sync::CancellationToken;
 
 use veyak_models::{AppSettings, RequestItem};
 
-use crate::commands::{collections, environments, history, workspaces};
+use crate::commands::{collections, environments, history, import_export, settings, workspaces};
 use crate::http;
 use crate::state::CoreState;
 
@@ -49,6 +50,11 @@ pub const DEFAULT_MCP_PORT: u32 = 7331;
 /// Caching hint for `tools/list`: the tool set is static per build, so a long
 /// TTL is safe and enables client-side caching (spec 2026-07-28, SEP-2549).
 const CACHE_TTL_MS: u64 = 300_000;
+
+/// Caching hint for resource lists/reads: workspace data is live, so clients
+/// may only treat it as fresh briefly — and it is user content, so the scope
+/// is private.
+const RESOURCE_TTL_MS: u64 = 5_000;
 
 // ---------------------------------------------------------------------------
 // Server lifecycle
@@ -177,15 +183,21 @@ impl VeyakMcp {
 
 impl ServerHandler for VeyakMcp {
     fn get_info(&self) -> ServerConfig {
-        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_server_info(Implementation::new(
-                MCP_SERVER_NAME,
-                env!("CARGO_PKG_VERSION"),
-            ))
-            .with_instructions(
-                "Veyak API studio — manage workspaces, collections, requests, \
-                 environments and history, and send HTTP requests.",
-            )
+        ServerConfig::new(
+            ServerCapabilities::builder()
+                .enable_tools()
+                .enable_resources()
+                .build(),
+        )
+        .with_server_info(Implementation::new(
+            MCP_SERVER_NAME,
+            env!("CARGO_PKG_VERSION"),
+        ))
+        .with_instructions(
+            "Veyak API studio — manage workspaces, collections, requests, \
+             environments and history, and send HTTP requests. Read-only \
+             browsing is also available as resources under veyak:// URIs.",
+        )
     }
 
     fn list_tools(
@@ -212,6 +224,55 @@ impl ServerHandler for VeyakMcp {
             Ok(result.into())
         }
     }
+
+    fn list_resources(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> impl std::future::Future<Output = Result<ListResourcesResult, McpError>> + Send + '_ {
+        std::future::ready(Ok(ListResourcesResult::with_all_items(static_resources())
+            .with_ttl_ms(RESOURCE_TTL_MS)
+            .with_cache_scope(CacheScope::Private)))
+    }
+
+    fn list_resource_templates(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> impl std::future::Future<Output = Result<ListResourceTemplatesResult, McpError>> + Send + '_
+    {
+        std::future::ready(Ok(ListResourceTemplatesResult::with_all_items(
+            resource_templates(),
+        )
+        .with_ttl_ms(RESOURCE_TTL_MS)
+        .with_cache_scope(CacheScope::Private)))
+    }
+
+    fn read_resource(
+        &self,
+        request: ReadResourceRequestParams,
+        _context: RequestContext<RoleServer>,
+    ) -> impl std::future::Future<Output = Result<ReadResourceResponse, McpError>> + Send + '_ {
+        async move {
+            let uri = request.uri.clone();
+            match read_resource_uri(self.state, &uri).await {
+                Ok(text) => {
+                    let mut contents = ResourceContents::text(text, uri);
+                    if let ResourceContents::TextResourceContents { mime_type, .. } = &mut contents
+                    {
+                        *mime_type = Some("application/json".into());
+                    }
+                    Ok(ReadResourceResult::new(vec![contents])
+                        .with_ttl_ms(RESOURCE_TTL_MS)
+                        .with_cache_scope(CacheScope::Private)
+                        .into())
+                }
+                // Unknown/invalid URIs are Invalid params (-32602) per the
+                // 2026-07-28 error-code policy (was -32002 before).
+                Err(e) => Err(McpError::invalid_params(e, None)),
+            }
+        }
+    }
 }
 
 /// Build the `tools/list` result from the JSON catalog, with the caching
@@ -221,6 +282,151 @@ fn list_tools_result() -> ListToolsResult {
     ListToolsResult::with_all_items(tools)
         .with_ttl_ms(CACHE_TTL_MS)
         .with_cache_scope(CacheScope::Public)
+}
+
+// ---------------------------------------------------------------------------
+// Resources (read-only browsing under veyak:// URIs)
+// ---------------------------------------------------------------------------
+
+/// Top-level resources that always exist.
+fn static_resources() -> Vec<Resource> {
+    vec![
+        Resource::new("veyak://active-state", "active-state")
+            .with_description("The app's current active workspace, collection and environment.")
+            .with_mime_type("application/json"),
+        Resource::new("veyak://workspaces", "workspaces")
+            .with_description("All workspaces.")
+            .with_mime_type("application/json"),
+        Resource::new("veyak://history", "history")
+            .with_description("Recent response history, newest first.")
+            .with_mime_type("application/json"),
+        Resource::new("veyak://themes", "themes")
+            .with_description("Installed themes (builtin + custom).")
+            .with_mime_type("application/json"),
+    ]
+}
+
+/// URI templates for entity-scoped resources.
+fn resource_templates() -> Vec<ResourceTemplate> {
+    vec![
+        ResourceTemplate::new(
+            "veyak://workspace/{workspaceId}/collections",
+            "workspace-collections",
+        )
+        .with_description("Collections in a workspace.")
+        .with_mime_type("application/json"),
+        ResourceTemplate::new("veyak://collection/{collectionId}/tree", "collection-tree")
+            .with_description("A collection's full tree: folders and requests.")
+            .with_mime_type("application/json"),
+        ResourceTemplate::new(
+            "veyak://collection/{collectionId}/environments",
+            "collection-environments",
+        )
+        .with_description("Environments (and their variables) of a collection.")
+        .with_mime_type("application/json"),
+        ResourceTemplate::new("veyak://request/{requestId}", "request")
+            .with_description("A request: method, URL, params, headers, body, auth, scripts.")
+            .with_mime_type("application/json"),
+        ResourceTemplate::new(
+            "veyak://environment/{environmentId}/variables",
+            "environment-variables",
+        )
+        .with_description("The variables of an environment.")
+        .with_mime_type("application/json"),
+        ResourceTemplate::new("veyak://theme/{themeId}", "theme")
+            .with_description("An installed theme's full token set.")
+            .with_mime_type("application/json"),
+        ResourceTemplate::new("veyak://history/{entryId}", "history-entry")
+            .with_description("A single history entry with the full response.")
+            .with_mime_type("application/json"),
+    ]
+}
+
+/// Read one `veyak://` URI into its JSON payload.
+async fn read_resource_uri(state: &CoreState, uri: &str) -> Result<String, String> {
+    let path = uri
+        .strip_prefix("veyak://")
+        .ok_or_else(|| format!("Unsupported URI scheme (expected veyak://): {uri}"))?;
+    let segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
+
+    match segments.as_slice() {
+        ["active-state"] => {
+            let active = workspaces::get_active_state_full(state)
+                .await
+                .map_err(|e| e.to_string())?;
+            pretty(&active)
+        }
+        ["workspaces"] => {
+            let list = workspaces::list_workspaces(state)
+                .await
+                .map_err(|e| e.to_string())?;
+            pretty(&list)
+        }
+        ["workspace", id, "collections"] => {
+            let list = collections::list_collections(state, (*id).to_string())
+                .await
+                .map_err(|e| e.to_string())?;
+            pretty(&list)
+        }
+        ["collection", id, "tree"] => {
+            let ws_id = resolve_workspace_id(state).await?;
+            let tree = collections::get_collection_tree(state, ws_id, (*id).to_string())
+                .await
+                .map_err(|e| e.to_string())?;
+            pretty(&tree)
+        }
+        ["collection", id, "environments"] => {
+            let list = environments::list_environments(state, None, Some((*id).to_string()))
+                .await
+                .map_err(|e| e.to_string())?;
+            pretty(&list)
+        }
+        ["request", id] => {
+            let req = collections::get_request(state, (*id).to_string())
+                .await
+                .map_err(|e| e.to_string())?;
+            pretty(&req)
+        }
+        ["environment", id, "variables"] => {
+            let vars = environments::list_variables(state, None, None, (*id).to_string())
+                .await
+                .map_err(|e| e.to_string())?;
+            pretty(&vars)
+        }
+        ["themes"] => {
+            let themes = settings::list_themes(state)
+                .await
+                .map_err(|e| e.to_string())?;
+            pretty(&themes)
+        }
+        ["theme", id] => {
+            let themes = settings::list_themes(state)
+                .await
+                .map_err(|e| e.to_string())?;
+            let theme = themes
+                .iter()
+                .find(|t| t.id == *id)
+                .ok_or_else(|| format!("Theme not found: {id}"))?;
+            pretty(theme)
+        }
+        ["history"] => {
+            let entries = history::list_history(state, 50)
+                .await
+                .map_err(|e| e.to_string())?;
+            pretty(&entries)
+        }
+        ["history", id] => {
+            let entries = history::list_history(state, 500)
+                .await
+                .map_err(|e| e.to_string())?;
+            let entry = entries
+                .iter()
+                .find(|e| e.id == *id)
+                .ok_or_else(|| format!("History entry not found: {id}"))?;
+            pretty(entry)
+        }
+        _ => Err(format!("Unknown resource: {uri}")),
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -540,6 +746,105 @@ pub fn tool_descriptors() -> Value {
                     }),
                 }),
                 &["environment_id", "variables"],
+            ),
+        },
+        {
+            "name": "get_history_entry",
+            "description": "Get a single history entry by id, including the full response (status, headers, body).",
+            "inputSchema": schema(
+                json!({ "history_id": str_prop("History entry id") }),
+                &["history_id"],
+            ),
+        },
+        {
+            "name": "list_themes",
+            "description": "List installed themes (builtin + custom) with their full token sets.",
+            "inputSchema": schema(json!({}), &[]),
+        },
+        {
+            "name": "set_active_theme",
+            "description": "Apply an installed theme by id.",
+            "inputSchema": schema(
+                json!({ "theme_id": str_prop("Theme id") }),
+                &["theme_id"],
+            ),
+        },
+        {
+            "name": "preview_theme",
+            "description": "Fetch a theme from the Veyak registry by id without installing it — inspect its tokens first.",
+            "inputSchema": schema(
+                json!({ "theme_id": str_prop("Registry theme id") }),
+                &["theme_id"],
+            ),
+        },
+        {
+            "name": "install_theme",
+            "description": "Install a theme from the Veyak registry by id and apply it.",
+            "inputSchema": schema(
+                json!({ "theme_id": str_prop("Registry theme id") }),
+                &["theme_id"],
+            ),
+        },
+        {
+            "name": "delete_theme",
+            "description": "Delete a custom theme by id (builtin themes cannot be deleted).",
+            "inputSchema": schema(
+                json!({ "theme_id": str_prop("Theme id") }),
+                &["theme_id"],
+            ),
+        },
+        {
+            "name": "import_data",
+            "description": "Import collection data (Postman, Insomnia, OpenAPI, Yaak, Veyak) from raw text into a workspace, optionally into a specific collection.",
+            "inputSchema": schema(
+                json!({
+                    "content": str_prop("Raw file content (JSON or YAML)"),
+                    "format": str_prop("auto (default) | postman | postmanenvironment | insomnia | yaak | veyak"),
+                    "workspace_id": str_prop("Target workspace id (optional, defaults to active workspace)"),
+                    "collection_id": str_prop("Target collection id (optional)"),
+                }),
+                &["content"],
+            ),
+        },
+        {
+            "name": "detect_import_format",
+            "description": "Detect the import format of raw collection content.",
+            "inputSchema": schema(
+                json!({ "content": str_prop("Raw file content") }),
+                &["content"],
+            ),
+        },
+        {
+            "name": "export_collection",
+            "description": "Export a collection as postman (default), insomnia, yaak or veyak JSON.",
+            "inputSchema": schema(
+                json!({
+                    "collection_id": str_prop("Collection id (optional, defaults to active collection)"),
+                    "format": str_prop("postman (default) | insomnia | yaak | veyak"),
+                }),
+                &[],
+            ),
+        },
+        {
+            "name": "export_workspace",
+            "description": "Export an entire workspace (all collections and environments).",
+            "inputSchema": schema(
+                json!({
+                    "workspace_id": str_prop("Workspace id (optional, defaults to active workspace)"),
+                    "format": str_prop("postman (default) | insomnia | yaak | veyak"),
+                }),
+                &[],
+            ),
+        },
+        {
+            "name": "export_environment",
+            "description": "Export an environment's variables.",
+            "inputSchema": schema(
+                json!({
+                    "environment_id": str_prop("Environment id"),
+                    "format": str_prop("postman (default) | insomnia | yaak | veyak"),
+                }),
+                &["environment_id"],
             ),
         },
     ])
@@ -915,7 +1220,133 @@ pub async fn dispatch_tool(state: &CoreState, name: &str, args: Value) -> Result
                 .map_err(|e| e.to_string())?;
             Ok("Variables replaced.".to_string())
         }
+        "get_history_entry" => {
+            let id = require_str(&args, "history_id")?;
+            let entries = history::list_history(state, 500)
+                .await
+                .map_err(|e| e.to_string())?;
+            let entry = entries
+                .into_iter()
+                .find(|e| e.id == id)
+                .ok_or_else(|| format!("History entry not found: {id}"))?;
+            pretty(&entry)
+        }
+        "list_themes" => {
+            let themes = settings::list_themes(state)
+                .await
+                .map_err(|e| e.to_string())?;
+            pretty(&themes)
+        }
+        "set_active_theme" => {
+            let id = require_str(&args, "theme_id")?;
+            settings::set_active_theme(state, id)
+                .await
+                .map_err(|e| e.to_string())?;
+            Ok("Active theme updated.".to_string())
+        }
+        "preview_theme" => {
+            let id = require_str(&args, "theme_id")?;
+            let theme = settings::fetch_theme_preview(id)
+                .await
+                .map_err(|e| e.to_string())?;
+            pretty(&theme)
+        }
+        "install_theme" => {
+            let id = require_str(&args, "theme_id")?;
+            let theme = settings::install_theme(state, id)
+                .await
+                .map_err(|e| e.to_string())?;
+            pretty(&theme)
+        }
+        "delete_theme" => {
+            let id = require_str(&args, "theme_id")?;
+            settings::delete_theme(state, id)
+                .await
+                .map_err(|e| e.to_string())?;
+            Ok("Theme deleted.".to_string())
+        }
+        "import_data" => {
+            let content = require_str(&args, "content")?;
+            let ws_id = match arg_str(&args, "workspace_id") {
+                Some(id) => id.to_string(),
+                None => resolve_workspace_id(state).await?,
+            };
+            let format = parse_import_format(arg_str(&args, "format"))?;
+            let target = arg_str(&args, "collection_id").map(str::to_string);
+            let summary = import_export::import_data(state, ws_id, target, content, format)
+                .await
+                .map_err(|e| e.to_string())?;
+            pretty(&summary)
+        }
+        "detect_import_format" => {
+            let content = require_str(&args, "content")?;
+            let format = import_export::detect_import_format(content)
+                .await
+                .map_err(|e| e.to_string())?;
+            pretty(&format)
+        }
+        "export_collection" => {
+            let collection_id =
+                resolve_collection_id(state, arg_str(&args, "collection_id")).await?;
+            let ws_id = resolve_workspace_id(state).await?;
+            let format = parse_export_format(arg_str(&args, "format"))?;
+            import_export::export_collection(state, ws_id, collection_id, format)
+                .await
+                .map_err(|e| e.to_string())
+        }
+        "export_workspace" => {
+            let ws_id = match arg_str(&args, "workspace_id") {
+                Some(id) => id.to_string(),
+                None => resolve_workspace_id(state).await?,
+            };
+            let format = parse_export_format(arg_str(&args, "format"))?;
+            import_export::export_workspace(state, ws_id, format)
+                .await
+                .map_err(|e| e.to_string())
+        }
+        "export_environment" => {
+            let id = require_str(&args, "environment_id")?;
+            let ws_id = resolve_workspace_id(state).await?;
+            let format = parse_export_format(arg_str(&args, "format"))?;
+            import_export::export_environment(state, ws_id, id, format)
+                .await
+                .map_err(|e| e.to_string())
+        }
         other => Err(format!("Unknown tool: {other}")),
+    }
+}
+
+/// Parse an import format name (matches the serde lowercase wire names).
+fn parse_import_format(raw: Option<&str>) -> Result<Option<veyak_models::ImportFormat>, String> {
+    use veyak_models::ImportFormat;
+    match raw.map(|s| s.to_lowercase()) {
+        None => Ok(None),
+        Some(s) if s == "auto" => Ok(Some(ImportFormat::Auto)),
+        Some(s) if s == "postman" => Ok(Some(ImportFormat::Postman)),
+        Some(s) if s == "postmanenvironment" || s == "postman_environment" => {
+            Ok(Some(ImportFormat::PostmanEnvironment))
+        }
+        Some(s) if s == "insomnia" => Ok(Some(ImportFormat::Insomnia)),
+        Some(s) if s == "yaak" => Ok(Some(ImportFormat::Yaak)),
+        Some(s) if s == "veyak" => Ok(Some(ImportFormat::Veyak)),
+        Some(other) => Err(format!(
+            "Unknown import format: {other} (auto | postman | postmanenvironment | insomnia | yaak | veyak)"
+        )),
+    }
+}
+
+/// Parse an export format name (matches the serde lowercase wire names).
+fn parse_export_format(raw: Option<&str>) -> Result<veyak_models::ExportFormat, String> {
+    use veyak_models::ExportFormat;
+    match raw.map(|s| s.to_lowercase()) {
+        None => Ok(ExportFormat::default()),
+        Some(s) if s == "postman" => Ok(ExportFormat::Postman),
+        Some(s) if s == "insomnia" => Ok(ExportFormat::Insomnia),
+        Some(s) if s == "yaak" => Ok(ExportFormat::Yaak),
+        Some(s) if s == "veyak" => Ok(ExportFormat::Veyak),
+        Some(other) => Err(format!(
+            "Unknown export format: {other} (postman | insomnia | yaak | veyak)"
+        )),
     }
 }
 
@@ -936,7 +1367,7 @@ mod tests {
         let result = list_tools_result();
         assert_eq!(result.ttl_ms, Some(CACHE_TTL_MS));
         assert_eq!(result.cache_scope, Some(CacheScope::Public));
-        assert_eq!(result.tools.len(), 31);
+        assert_eq!(result.tools.len(), 42);
         for tool in &result.tools {
             assert!(!tool.name.is_empty());
             assert!(tool.description.is_some());
@@ -950,12 +1381,60 @@ mod tests {
     }
 
     #[test]
-    fn server_identity_advertises_tools() {
+    fn server_identity_advertises_tools_and_resources() {
         let state = Box::leak(Box::new(test_state()));
         let info = VeyakMcp::new(state).get_info();
         assert!(info.capabilities.tools.is_some());
+        assert!(info.capabilities.resources.is_some());
         assert_eq!(info.server_info.name, MCP_SERVER_NAME);
         assert!(info.instructions.is_some());
+    }
+
+    #[test]
+    fn resource_catalog_is_well_formed() {
+        let resources = static_resources();
+        assert_eq!(resources.len(), 4);
+        for r in &resources {
+            assert!(r.uri.starts_with("veyak://"));
+            assert_eq!(r.mime_type.as_deref(), Some("application/json"));
+        }
+        let templates = resource_templates();
+        assert_eq!(templates.len(), 7);
+        for t in &templates {
+            assert!(t.uri_template.starts_with("veyak://"));
+            assert!(t.uri_template.contains('{'));
+        }
+    }
+
+    #[tokio::test]
+    async fn read_resource_serves_static_and_templated_uris() {
+        let state = test_state();
+
+        // Static: workspaces list (empty on a fresh state, but valid JSON).
+        let out = read_resource_uri(&state, "veyak://workspaces")
+            .await
+            .expect("workspaces");
+        assert!(out.starts_with('['));
+
+        // Templated: themes by id — read the list, then fetch one by id.
+        let themes = read_resource_uri(&state, "veyak://themes")
+            .await
+            .expect("themes");
+        let themes: Value = serde_json::from_str(&themes).unwrap();
+        let first = themes.as_array().unwrap().first().unwrap().clone();
+        let id = first["id"].as_str().unwrap();
+        let one = read_resource_uri(&state, &format!("veyak://theme/{id}"))
+            .await
+            .expect("theme by id");
+        assert!(one.contains("\"tokens\""));
+
+        // Unknown URI → error.
+        let err = read_resource_uri(&state, "veyak://nope").await.unwrap_err();
+        assert!(err.contains("Unknown resource"));
+
+        // Wrong scheme → error.
+        let err = read_resource_uri(&state, "http://x").await.unwrap_err();
+        assert!(err.contains("Unsupported URI scheme"));
     }
 
     #[tokio::test]
