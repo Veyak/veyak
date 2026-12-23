@@ -1,10 +1,8 @@
 import 'package:provider/provider.dart';
 
-import '../bridge/models.dart';
 import '../state/varta_store.dart';
 import '../state/workspace_store.dart';
 import '../ui/studio_ui.dart';
-import '../utils/request_helpers.dart';
 
 /// Shared dropdown shell used by the titlebar pickers: click → popup menu.
 class _DropdownShell extends StatefulWidget {
@@ -95,6 +93,7 @@ class WorkspaceDropdown extends StatelessWidget {
       icon: CupertinoIcons.square_grid_2x2,
       label: active?.name ?? 'Workspace',
       items: () => [
+        const StudioMenuItem.header('Switch workspace'),
         for (final w in ws.workspaces)
           StudioMenuItem(
             label: w.name,
@@ -105,6 +104,7 @@ class WorkspaceDropdown extends StatelessWidget {
             onTap: () => ws.setActiveWorkspace(w.id),
           ),
         const StudioMenuItem.divider(),
+        const StudioMenuItem.header('Manage'),
         StudioMenuItem(
           label: 'New workspace',
           icon: CupertinoIcons.add,
@@ -121,7 +121,7 @@ class WorkspaceDropdown extends StatelessWidget {
             }
           },
         ),
-        if (active != null)
+        if (active != null) ...[
           StudioMenuItem(
             label: 'Rename workspace',
             icon: CupertinoIcons.pencil,
@@ -137,14 +137,29 @@ class WorkspaceDropdown extends StatelessWidget {
               }
             },
           ),
+          StudioMenuItem(
+            label: 'Delete workspace',
+            icon: CupertinoIcons.trash,
+            destructive: true,
+            onTap: () async {
+              final ok = await showStudioConfirm(
+                context,
+                title: 'Delete workspace',
+                message:
+                    'Delete "${active.name}" and everything in it? This cannot be undone.',
+              );
+              if (ok) await ws.deleteWorkspace(active.id);
+            },
+          ),
+        ],
       ],
     );
   }
 }
 
-/// Collection switcher + request browser dropdown for the titlebar.
-/// Replaces the old sidebar: switch collections, manage the active one,
-/// and open any request in it.
+/// Collection switcher + management dropdown for the titlebar.
+/// Request browsing lives in the sidebar — this menu only switches and
+/// manages collections.
 class CollectionDropdown extends StatelessWidget {
   const CollectionDropdown({super.key});
 
@@ -156,7 +171,6 @@ class CollectionDropdown extends StatelessWidget {
     final active = ws.collections
         .where((c) => c.id == ws.activeCollectionId)
         .firstOrNull;
-    final tree = ws.activeCollectionTree;
 
     return _DropdownShell(
       icon: CupertinoIcons.folder,
@@ -164,6 +178,7 @@ class CollectionDropdown extends StatelessWidget {
       menuWidth: 280,
       items: () => [
         // Switch collection
+        const StudioMenuItem.header('Switch collection'),
         for (final c in ws.collections)
           StudioMenuItem(
             label: c.name,
@@ -175,6 +190,7 @@ class CollectionDropdown extends StatelessWidget {
           ),
         const StudioMenuItem.divider(),
         // Manage
+        const StudioMenuItem.header('Manage'),
         StudioMenuItem(
           label: 'New collection',
           icon: CupertinoIcons.folder_badge_plus,
@@ -262,48 +278,8 @@ class CollectionDropdown extends StatelessWidget {
             },
           ),
         ],
-        // Requests in the active collection
-        if (tree != null) ...[
-          const StudioMenuItem.divider(),
-          ..._requestItems(context, tree, varta),
-        ],
       ],
     );
-  }
-
-  List<StudioMenuItem> _requestItems(
-    BuildContext context,
-    CollectionTree tree,
-    VartaStore varta,
-  ) {
-    final items = <StudioMenuItem>[];
-
-    void addRequest(RequestItem req, String? folderPath) {
-      final label = folderPath == null
-          ? requestName(req)
-          : '$folderPath / ${requestName(req)}';
-      items.add(StudioMenuItem(
-        label: '${requestBadgeLabel(req)}  $label',
-        icon: CupertinoIcons.doc_text,
-        onTap: () => varta.openRequest(req),
-      ));
-    }
-
-    void walk(List<FolderNode> nodes, String path) {
-      for (final node in nodes) {
-        final p = path.isEmpty ? node.folder.name : '$path / ${node.folder.name}';
-        for (final req in node.requests) {
-          addRequest(req, p);
-        }
-        walk(node.children, p);
-      }
-    }
-
-    for (final req in tree.requests) {
-      addRequest(req, null);
-    }
-    walk(tree.folders, '');
-    return items;
   }
 }
 
@@ -323,6 +299,7 @@ class EnvironmentDropdown extends StatelessWidget {
       label: active?.environment.name ?? 'No env',
       accent: active != null ? t.secondary : null,
       items: () => [
+        const StudioMenuItem.header('Select environment'),
         StudioMenuItem(
           label: 'No environment',
           icon: ws.activeEnvironmentId == null

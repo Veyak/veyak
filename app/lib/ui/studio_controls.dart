@@ -875,13 +875,17 @@ class StudioMenuItem {
   final Color? iconColor;
   final bool isDivider;
 
+  /// Non-clickable section label used to group menu sections.
+  final bool isHeader;
+
   const StudioMenuItem({
     required this.label,
     this.icon,
     this.onTap,
     this.destructive = false,
     this.iconColor,
-  }) : isDivider = false;
+  })  : isDivider = false,
+        isHeader = false;
 
   const StudioMenuItem.divider()
       : label = '',
@@ -889,7 +893,16 @@ class StudioMenuItem {
         onTap = null,
         destructive = false,
         iconColor = null,
-        isDivider = true;
+        isDivider = true,
+        isHeader = false;
+
+  const StudioMenuItem.header(this.label)
+      : icon = null,
+        onTap = null,
+        destructive = false,
+        iconColor = null,
+        isDivider = false,
+        isHeader = true;
 }
 
 /// Shows a Studio-styled popup menu anchored below [anchor]'s render box.
@@ -926,7 +939,8 @@ void showStudioMenuAt(
   // inside the window so it never spills past the edges.
   final estimatedHeight = items.fold<double>(
         12,
-        (sum, item) => sum + (item.isDivider ? 9 : 34),
+        (sum, item) =>
+            sum + (item.isDivider ? 9 : item.isHeader ? 26 : 34),
       ).clamp(40.0, screen.height - 16);
   final left = at.dx.clamp(4.0, (screen.width - width - 4).clamp(4.0, screen.width));
   final top = at.dy.clamp(4.0, (screen.height - estimatedHeight - 4).clamp(4.0, screen.height));
@@ -970,13 +984,28 @@ void showStudioMenuAt(
                     for (final item in items)
                       item.isDivider
                           ? Container(height: 1, color: t.borderMuted)
-                          : _StudioMenuTile(
-                              item: item,
-                              onSelected: () {
-                                entry.remove();
-                                item.onTap?.call();
-                              },
-                            ),
+                          : item.isHeader
+                              ? Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                      12, 8, 12, 4),
+                                  child: Text(
+                                    item.label.toUpperCase(),
+                                    style: TextStyle(
+                                      color: t.textMuted,
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.8,
+                                      decoration: TextDecoration.none,
+                                    ),
+                                  ),
+                                )
+                              : _StudioMenuTile(
+                                  item: item,
+                                  onSelected: () {
+                                    entry.remove();
+                                    item.onTap?.call();
+                                  },
+                                ),
                   ],
                 ),
               ),
