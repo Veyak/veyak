@@ -209,32 +209,6 @@ class CollectionDropdown extends StatelessWidget {
         ),
         if (active != null) ...[
           StudioMenuItem(
-            label: 'New request',
-            icon: CupertinoIcons.plus,
-            iconColor: t.success,
-            onTap: () async {
-              final created = await ws.createRequest(
-                  active.id, null, 'Untitled request', 'http');
-              if (created != null) varta.openRequest(created);
-            },
-          ),
-          StudioMenuItem(
-            label: 'New folder',
-            icon: CupertinoIcons.folder_badge_plus,
-            iconColor: t.success,
-            onTap: () async {
-              final name = await showStudioPrompt(
-                context,
-                title: 'New folder',
-                hint: 'Folder name',
-                confirmLabel: 'Create',
-              );
-              if (name != null && name.trim().isNotEmpty) {
-                await ws.createFolder(active.id, null, name.trim());
-              }
-            },
-          ),
-          StudioMenuItem(
             label: 'Rename collection',
             icon: CupertinoIcons.pencil,
             iconColor: t.secondary,
@@ -250,21 +224,6 @@ class CollectionDropdown extends StatelessWidget {
             },
           ),
           StudioMenuItem(
-            label: 'Import…',
-            icon: CupertinoIcons.square_arrow_down,
-            iconColor: t.secondary,
-            onTap: () => varta.openImportModal(active.id),
-          ),
-          StudioMenuItem(
-            label: 'Export…',
-            icon: CupertinoIcons.square_arrow_up,
-            iconColor: t.secondary,
-            onTap: () => varta.openExportModal(
-              ExportModalTarget(
-                  kind: ExportTargetKind.collection, id: active.id),
-            ),
-          ),
-          StudioMenuItem(
             label: 'Delete collection',
             icon: CupertinoIcons.trash,
             destructive: true,
@@ -276,6 +235,23 @@ class CollectionDropdown extends StatelessWidget {
               );
               if (ok) await ws.deleteCollection(active.id);
             },
+          ),
+          const StudioMenuItem.divider(),
+          const StudioMenuItem.header('Import / Export'),
+          StudioMenuItem(
+            label: 'Import…',
+            icon: CupertinoIcons.square_arrow_down,
+            iconColor: t.primary,
+            onTap: () => varta.openImportModal(active.id),
+          ),
+          StudioMenuItem(
+            label: 'Export…',
+            icon: CupertinoIcons.square_arrow_up,
+            iconColor: t.primary,
+            onTap: () => varta.openExportModal(
+              ExportModalTarget(
+                  kind: ExportTargetKind.collection, id: active.id),
+            ),
           ),
         ],
       ],

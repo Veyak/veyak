@@ -108,6 +108,7 @@ class _StudioTitleBarState extends State<StudioTitleBar> with WindowListener {
                 const WorkspaceDropdown(),
                 const SizedBox(width: 6),
                 const CollectionDropdown(),
+                const _CollectionIoButtons(),
                 const SizedBox(width: 6),
                 const EnvironmentDropdown(),
                 const Spacer(),
@@ -171,6 +172,41 @@ class _StudioTitleBarState extends State<StudioTitleBar> with WindowListener {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// One-click import/export for the active collection — the two most common
+/// collection operations, pulled out of the dropdown so they stay visible.
+class _CollectionIoButtons extends StatelessWidget {
+  const _CollectionIoButtons();
+
+  @override
+  Widget build(BuildContext context) {
+    final ws = context.watch<WorkspaceStore>();
+    final varta = context.read<VartaStore>();
+    final activeId = ws.activeCollectionId;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        StudioIconButton(
+          icon: CupertinoIcons.square_arrow_down,
+          tooltip: 'Import into collection',
+          onTap: activeId == null
+              ? null
+              : () => varta.openImportModal(activeId),
+        ),
+        StudioIconButton(
+          icon: CupertinoIcons.square_arrow_up,
+          tooltip: 'Export collection',
+          onTap: activeId == null
+              ? null
+              : () => varta.openExportModal(
+                    ExportModalTarget(
+                        kind: ExportTargetKind.collection, id: activeId),
+                  ),
+        ),
+      ],
     );
   }
 }
