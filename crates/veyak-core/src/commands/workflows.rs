@@ -1,0 +1,48 @@
+//! Workflow commands — CRUD plus execution, shared by the bridge and MCP.
+
+use veyak_error::AppResult;
+use veyak_models::{Workflow, WorkflowRun};
+
+use crate::db;
+use crate::state::CoreState;
+use crate::workflow;
+
+pub async fn list_workflows(state: &CoreState, workspace_id: String) -> AppResult<Vec<Workflow>> {
+    db::workflows::list_workflows(&state.data_dir, &workspace_id)
+}
+
+pub async fn get_workflow(
+    state: &CoreState,
+    workspace_id: String,
+    workflow_id: String,
+) -> AppResult<Workflow> {
+    db::workflows::get_workflow(&state.data_dir, &workspace_id, &workflow_id)
+}
+
+pub async fn save_workflow(state: &CoreState, workflow: Workflow) -> AppResult<Workflow> {
+    db::workflows::save_workflow(&state.data_dir, workflow)
+}
+
+pub async fn delete_workflow(
+    state: &CoreState,
+    workspace_id: String,
+    workflow_id: String,
+) -> AppResult<()> {
+    db::workflows::delete_workflow(&state.data_dir, &workspace_id, &workflow_id)
+}
+
+pub async fn run_workflow(
+    state: &CoreState,
+    workspace_id: String,
+    workflow_id: String,
+) -> AppResult<WorkflowRun> {
+    workflow::run_workflow(state, &workspace_id, &workflow_id).await
+}
+
+pub async fn list_workflow_runs(
+    state: &CoreState,
+    workspace_id: String,
+    workflow_id: String,
+) -> AppResult<Vec<WorkflowRun>> {
+    db::workflows::list_runs(&state.data_dir, &workspace_id, &workflow_id)
+}

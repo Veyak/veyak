@@ -14,6 +14,7 @@ import 'state/auth_store.dart';
 import 'state/settings_store.dart';
 import 'state/update_store.dart';
 import 'state/varta_store.dart';
+import 'state/workflow_store.dart';
 import 'state/workspace_store.dart';
 import 'ui/studio_ui.dart';
 import 'utils/request_helpers.dart';
@@ -35,6 +36,7 @@ import 'widgets/tab_strip.dart';
 import 'widgets/theme_picker_modal.dart';
 import 'widgets/titlebar.dart';
 import 'widgets/updater_overlay.dart';
+import 'widgets/workflow_editor.dart';
 import 'widgets/ws_panel.dart';
 
 Future<void> main(List<String> args) async {
@@ -72,6 +74,7 @@ Future<void> main(List<String> args) async {
   final workspaceStore = WorkspaceStore();
   final vartaStore = VartaStore(workspaceStore: workspaceStore);
   final updateStore = UpdateStore();
+  final workflowStore = WorkflowStore();
 
   vartaStore.startEventListener();
 
@@ -88,6 +91,7 @@ Future<void> main(List<String> args) async {
         ChangeNotifierProvider.value(value: workspaceStore),
         ChangeNotifierProvider.value(value: vartaStore),
         ChangeNotifierProvider.value(value: updateStore),
+        ChangeNotifierProvider.value(value: workflowStore),
       ],
       child: VeyakApp(initialDeepLink: cliDeepLink),
     ),
@@ -245,6 +249,7 @@ class _StudioMainShellState extends State<StudioMainShell> {
     final wsStore = context.watch<WorkspaceStore>();
     final settings = context.watch<SettingsStore>();
     final update = context.watch<UpdateStore>();
+    final workflows = context.watch<WorkflowStore>();
     final activeTab = varta.activeTab;
 
     return CallbackShortcuts(
@@ -288,44 +293,47 @@ class _StudioMainShellState extends State<StudioMainShell> {
                       children: [
                         const StudioSidebar(),
                         Expanded(
-                          child: Column(
-                            children: [
-                              const StudioTabStrip(),
-                              if (activeTab != null) ...[
-                                StudioAddressBar(
-                                  key: ValueKey('addr_${activeTab.id}'),
-                                  tab: activeTab,
-                                  onOpenGraphQlDocs: () => setState(() =>
-                                      _graphqlDocsOpen = !_graphqlDocsOpen),
-                                ),
-                                Expanded(
-                                  child: Row(
-                                    children: [
+                          child: workflows.sidebarMode ==
+                                  SidebarMode.workflows
+                              ? const WorkflowEditor()
+                              : Column(
+                                  children: [
+                                    const StudioTabStrip(),
+                                    if (activeTab != null) ...[
+                                      StudioAddressBar(
+                                        key: ValueKey('addr_${activeTab.id}'),
+                                        tab: activeTab,
+                                        onOpenGraphQlDocs: () => setState(() =>
+                                            _graphqlDocsOpen = !_graphqlDocsOpen),
+                                      ),
                                       Expanded(
-                                        child: _StudioSplitPane(
-                                          tab: activeTab,
-                                          splitAxis: settings.splitAxis,
-                                          splitRatio: _splitRatio,
-                                          onSplitRatioChanged: (r) =>
-                                              setState(() => _splitRatio =
-                                                  r.clamp(0.25, 0.75)),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: _StudioSplitPane(
+                                                tab: activeTab,
+                                                splitAxis: settings.splitAxis,
+                                                splitRatio: _splitRatio,
+                                                onSplitRatioChanged: (r) =>
+                                                    setState(() => _splitRatio =
+                                                        r.clamp(0.25, 0.75)),
+                                              ),
+                                            ),
+                                            if (_graphqlDocsOpen &&
+                                                protocolOf(activeTab.request) ==
+                                                    RequestProtocol.graphql)
+                                              GraphQlDocsDrawer(
+                                                tab: activeTab,
+                                                onClose: () => setState(() =>
+                                                    _graphqlDocsOpen = false),
+                                              ),
+                                          ],
                                         ),
                                       ),
-                                      if (_graphqlDocsOpen &&
-                                          protocolOf(activeTab.request) ==
-                                              RequestProtocol.graphql)
-                                        GraphQlDocsDrawer(
-                                          tab: activeTab,
-                                          onClose: () => setState(() =>
-                                              _graphqlDocsOpen = false),
-                                        ),
-                                    ],
-                                  ),
+                                    ] else
+                                      const Expanded(child: StudioEmptyState()),
+                                  ],
                                 ),
-                              ] else
-                                const Expanded(child: StudioEmptyState()),
-                            ],
-                          ),
                         ),
                       ],
                     ),

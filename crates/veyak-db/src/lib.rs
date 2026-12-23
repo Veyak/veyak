@@ -98,6 +98,28 @@ impl DataDir {
             .join(format!("{folder_id}.yaml"))
     }
 
+    /// Per-workspace directory holding workflow definitions:
+    /// `<data>/workspaces/<ws>/workflows/<workflow_id>.yaml`.
+    pub fn workflows_dir(&self, workspace_id: &str) -> PathBuf {
+        self.workspace_dir(workspace_id).join("workflows")
+    }
+
+    pub fn workflow_path(&self, workspace_id: &str, workflow_id: &str) -> PathBuf {
+        self.workflows_dir(workspace_id)
+            .join(format!("{workflow_id}.yaml"))
+    }
+
+    /// Per-workspace directory holding recorded workflow runs:
+    /// `<data>/workspaces/<ws>/workflow_runs/<run_id>.yaml`.
+    pub fn workflow_runs_dir(&self, workspace_id: &str) -> PathBuf {
+        self.workspace_dir(workspace_id).join("workflow_runs")
+    }
+
+    pub fn workflow_run_path(&self, workspace_id: &str, run_id: &str) -> PathBuf {
+        self.workflow_runs_dir(workspace_id)
+            .join(format!("{run_id}.yaml"))
+    }
+
     /// Per-request YAML file that stores the user's saved WS message
     /// templates.  Lives at `<data>/ws_messages/<request_id>.yaml`.
     pub fn ws_saved_messages_path(&self, request_id: &str) -> PathBuf {

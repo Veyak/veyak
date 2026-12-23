@@ -40,7 +40,10 @@ use tokio_util::sync::CancellationToken;
 
 use veyak_models::{AppSettings, RequestItem};
 
-use crate::commands::{collections, environments, history, import_export, settings, workspaces};
+use crate::commands::{
+    collections, environments, history, import_export, settings, workflows as workflow_cmds,
+    workspaces,
+};
 use crate::http;
 use crate::state::CoreState;
 
@@ -847,6 +850,54 @@ pub fn tool_descriptors() -> Value {
                 &["environment_id"],
             ),
         },
+        {
+            "name": "list_workflows",
+            "description": "List workflows in a workspace (defaults to the active workspace). A workflow chains requests with status-code branching and variable extraction.",
+            "inputSchema": schema(
+                json!({ "workspace_id": str_prop("Workspace id (optional)") }),
+                &[],
+            ),
+        },
+        {
+            "name": "get_workflow",
+            "description": "Get a workflow by id, including its steps, extractions and status rules.",
+            "inputSchema": schema(
+                json!({ "workflow_id": str_prop("Workflow id") }),
+                &["workflow_id"],
+            ),
+        },
+        {
+            "name": "save_workflow",
+            "description": "Create or update a workflow. Get the shape with get_workflow first; steps reference request ids and carry extract rules (body.token → variable) and on_status branch rules.",
+            "inputSchema": schema(
+                json!({ "workflow": json!({ "type": "object", "description": "Full Workflow JSON" }) }),
+                &["workflow"],
+            ),
+        },
+        {
+            "name": "delete_workflow",
+            "description": "Delete a workflow by id.",
+            "inputSchema": schema(
+                json!({ "workflow_id": str_prop("Workflow id") }),
+                &["workflow_id"],
+            ),
+        },
+        {
+            "name": "run_workflow",
+            "description": "Execute a workflow end-to-end: runs each step's request, extracts variables, and branches on status codes. Returns the full run record with per-step results.",
+            "inputSchema": schema(
+                json!({ "workflow_id": str_prop("Workflow id") }),
+                &["workflow_id"],
+            ),
+        },
+        {
+            "name": "list_workflow_runs",
+            "description": "List recorded runs of a workflow, newest first.",
+            "inputSchema": schema(
+                json!({ "workflow_id": str_prop("Workflow id") }),
+                &["workflow_id"],
+            ),
+        },
     ])
 }
 
@@ -1312,8 +1363,81 @@ pub async fn dispatch_tool(state: &CoreState, name: &str, args: Value) -> Result
                 .await
                 .map_err(|e| e.to_string())
         }
+        "list_workflows" => {
+            let ws_id = match arg_str(&args, "workspace_id") {
+                Some(id) => id.to_string(),
+                None => resolve_workspace_id(state).await?,
+            };
+            let list = workflow_cmds::list_workflows(state, ws_id)
+                .await
+                .map_err(|e| e.to_string())?;
+            pretty(&list)
+        }
+        "get_workflow" => {
+            let id = require_str(&args, "workflow_id")?;
+            let (_, wf) = resolve_workflow(state, &id).await?;
+            pretty(&wf)
+        }
+        "save_workflow" => {
+            let raw = args
+                .get("workflow")
+                .cloned()
+                .ok_or_else(|| "Missing required argument: workflow".to_string())?;
+            let mut workflow: veyak_models::Workflow =
+                serde_json::from_value(raw).map_err(|e| format!("Invalid workflow: {e}"))?;
+            if workflow.workspace_id.is_empty() {
+                workflow.workspace_id = resolve_workspace_id(state).await?;
+            }
+            let saved = workflow_cmds::save_workflow(state, workflow)
+                .await
+                .map_err(|e| e.to_string())?;
+            pretty(&saved)
+        }
+        "delete_workflow" => {
+            let id = require_str(&args, "workflow_id")?;
+            let (ws_id, _) = resolve_workflow(state, &id).await?;
+            workflow_cmds::delete_workflow(state, ws_id, id)
+                .await
+                .map_err(|e| e.to_string())?;
+            Ok("Workflow deleted.".to_string())
+        }
+        "run_workflow" => {
+            let id = require_str(&args, "workflow_id")?;
+            let (ws_id, _) = resolve_workflow(state, &id).await?;
+            let run = workflow_cmds::run_workflow(state, ws_id, id)
+                .await
+                .map_err(|e| e.to_string())?;
+            pretty(&run)
+        }
+        "list_workflow_runs" => {
+            let id = require_str(&args, "workflow_id")?;
+            let (ws_id, _) = resolve_workflow(state, &id).await?;
+            let runs = workflow_cmds::list_workflow_runs(state, ws_id, id)
+                .await
+                .map_err(|e| e.to_string())?;
+            pretty(&runs)
+        }
         other => Err(format!("Unknown tool: {other}")),
     }
+}
+
+/// Find the workspace that owns a workflow, scanning all workspaces so agents
+/// don't need to know the workspace id up front.
+async fn resolve_workflow(
+    state: &CoreState,
+    workflow_id: &str,
+) -> Result<(String, veyak_models::Workflow), String> {
+    let workspaces = workspaces::list_workspaces(state)
+        .await
+        .map_err(|e| e.to_string())?;
+    for ws in workspaces {
+        if let Ok(wf) =
+            workflow_cmds::get_workflow(state, ws.id.clone(), workflow_id.to_string()).await
+        {
+            return Ok((ws.id, wf));
+        }
+    }
+    Err(format!("Workflow not found: {workflow_id}"))
 }
 
 /// Parse an import format name (matches the serde lowercase wire names).
@@ -1367,7 +1491,7 @@ mod tests {
         let result = list_tools_result();
         assert_eq!(result.ttl_ms, Some(CACHE_TTL_MS));
         assert_eq!(result.cache_scope, Some(CacheScope::Public));
-        assert_eq!(result.tools.len(), 42);
+        assert_eq!(result.tools.len(), 48);
         for tool in &result.tools {
             assert!(!tool.name.is_empty());
             assert!(tool.description.is_some());

@@ -46,6 +46,8 @@ pub use veyak_models::EnvironmentVariable;
 pub use veyak_models::EnvironmentWithVariables;
 #[frb(mirror(ExportFormat))]
 pub use veyak_models::ExportFormat;
+#[frb(mirror(ExtractedValue))]
+pub use veyak_models::ExtractedValue;
 #[frb(mirror(Folder))]
 pub use veyak_models::Folder;
 #[frb(mirror(FolderNode))]
@@ -114,6 +116,14 @@ pub use veyak_models::RequestItem;
 pub use veyak_models::ScriptLanguage;
 #[frb(mirror(ScriptTestResult))]
 pub use veyak_models::ScriptTestResult;
+#[frb(mirror(StatusRule))]
+pub use veyak_models::StatusRule;
+#[frb(mirror(StepAction))]
+pub use veyak_models::StepAction;
+#[frb(mirror(StepExtraction))]
+pub use veyak_models::StepExtraction;
+#[frb(mirror(StepRunResult))]
+pub use veyak_models::StepRunResult;
 #[frb(mirror(Theme))]
 pub use veyak_models::Theme;
 #[frb(mirror(ThemeSyntax))]
@@ -128,6 +138,14 @@ pub use veyak_models::ThemeVariant;
 pub use veyak_models::UploadedFile;
 #[frb(mirror(User))]
 pub use veyak_models::User;
+#[frb(mirror(Workflow))]
+pub use veyak_models::Workflow;
+#[frb(mirror(WorkflowRun))]
+pub use veyak_models::WorkflowRun;
+#[frb(mirror(WorkflowRunStatus))]
+pub use veyak_models::WorkflowRunStatus;
+#[frb(mirror(WorkflowStep))]
+pub use veyak_models::WorkflowStep;
 #[frb(mirror(Workspace))]
 pub use veyak_models::Workspace;
 #[frb(mirror(WsEvent))]

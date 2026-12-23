@@ -28,6 +28,7 @@ pub mod scripting;
 #[path = "scripting_android.rs"]
 pub mod scripting;
 pub mod state;
+pub mod workflow;
 pub mod ws;
 
 pub use events::{CoreEvent, CoreEvents};

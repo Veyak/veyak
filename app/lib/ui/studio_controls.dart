@@ -1471,6 +1471,139 @@ Future<bool> showStudioConfirm(
   return completer.future;
 }
 
+/// Shows a centered modal list of options and resolves with the picked
+/// value, or null when dismissed.
+Future<T?> showStudioPicker<T>(
+  BuildContext context, {
+  required String title,
+  required List<(T, String)> options,
+  IconData icon = CupertinoIcons.doc_text,
+}) {
+  final completer = Completer<T?>();
+  late OverlayEntry entry;
+
+  void close([T? value]) {
+    if (completer.isCompleted) return;
+    completer.complete(value);
+    entry.remove();
+  }
+
+  entry = OverlayEntry(
+    builder: (ctx) {
+      final t = ctx.studio;
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              onTap: () => close(),
+              child: Container(color: const Color(0xB3000000)),
+            ),
+          ),
+          Center(
+            child: Container(
+              width: 380,
+              constraints: const BoxConstraints(maxHeight: 420),
+              decoration: BoxDecoration(
+                color: t.panel,
+                borderRadius: BorderRadius.circular(t.radiusLg),
+                border: Border.all(color: t.border),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x99000000), blurRadius: 40),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
+                    child: Text(
+                      title,
+                      style: TextStyle(
+                        color: t.textPrimary,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Container(height: 1, color: t.borderMuted),
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.all(8),
+                      children: [
+                        for (final (value, label) in options)
+                          _StudioPickerRow(
+                            label: label,
+                            icon: icon,
+                            onTap: () => close(value),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+  );
+  Overlay.of(context).insert(entry);
+  return completer.future;
+}
+
+class _StudioPickerRow extends StatefulWidget {
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  const _StudioPickerRow({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+  });
+
+  @override
+  State<_StudioPickerRow> createState() => _StudioPickerRowState();
+}
+
+class _StudioPickerRowState extends State<_StudioPickerRow> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.studio;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: _hover ? t.panelRaised : const Color(0x00000000),
+            borderRadius: BorderRadius.circular(t.radiusMd),
+          ),
+          child: Row(
+            children: [
+              Icon(widget.icon, size: 14, color: t.textMuted),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  widget.label,
+                  style: TextStyle(color: t.textPrimary, fontSize: 12.5),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Empty placeholder
 // ---------------------------------------------------------------------------
