@@ -56,9 +56,14 @@ flutter build linux --debug
 
 ### MCP tools
 - Add new tools in `crates/veyak-core/src/mcp.rs` (descriptor + dispatch) so
-  both the stdio binary and the in-app HTTP server share them.
+  both the stdio binary and the in-app HTTP server share them. Protocol
+  machinery (version negotiation, `server/discover`, result shaping,
+  transports) comes from the official `rmcp` SDK (spec 2026-07-28) — do not
+  hand-roll JSON-RPC handling.
 - Verify with a real JSON-RPC session:
   `printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | ./target/debug/veyak-mcp`
+  and a modern-era probe:
+  `printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}' | ./target/debug/veyak-mcp`
 
 ### CI/CD
 - `.github/workflows/ci.yml` runs fmt + cargo check + flutter analyze/test +

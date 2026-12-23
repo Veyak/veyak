@@ -8,16 +8,34 @@
 //! - this in-app HTTP server (MCP "streamable HTTP" transport), toggled from
 //!   the app's settings — no separate install needed.
 //!
+//! All protocol machinery — version negotiation, `server/discover`, result
+//! shaping (`resultType`, `_meta`, caching hints), header validation and the
+//! transports themselves — is provided by the official [`rmcp`] SDK, which
+//! targets spec revision 2026-07-28 and still serves legacy
+//! initialize-handshake clients (2025-03-26 and newer). This module only
+//! owns the tool catalog ([`tool_descriptors`]) and the tool dispatch
+//! ([`dispatch_tool`]).
+//!
 //! The HTTP server binds loopback only (`127.0.0.1`) and answers:
-//! - `POST /mcp`     — JSON-RPC 2.0 (initialize / ping / tools/list / tools/call)
+//! - `POST /mcp`     — JSON-RPC 2.0 (server/discover / tools/list / tools/call;
+//!   legacy: initialize / ping)
 //! - `GET  /health`  — liveness probe for the settings UI
-//! - everything else — 404 / 405
 
+use rmcp::model::{
+    CacheScope, CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock,
+    Implementation, ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig,
+    Tool,
+};
+use rmcp::service::RequestContext;
+use rmcp::transport::streamable_http_server::{
+    session::local::LocalSessionManager, StreamableHttpServerConfig, StreamableHttpService,
+};
+use rmcp::{ErrorData as McpError, RoleServer, ServerHandler};
 use serde_json::{json, Value};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tokio::sync::{oneshot, Mutex};
 use tokio::task::JoinHandle;
+use tokio_util::sync::CancellationToken;
 
 use veyak_models::{AppSettings, RequestItem};
 
@@ -25,9 +43,12 @@ use crate::commands::{collections, environments, history, workspaces};
 use crate::http;
 use crate::state::CoreState;
 
-pub const MCP_PROTOCOL_VERSION: &str = "2024-11-05";
 pub const MCP_SERVER_NAME: &str = "veyak";
 pub const DEFAULT_MCP_PORT: u32 = 7331;
+
+/// Caching hint for `tools/list`: the tool set is static per build, so a long
+/// TTL is safe and enables client-side caching (spec 2026-07-28, SEP-2549).
+const CACHE_TTL_MS: u64 = 300_000;
 
 // ---------------------------------------------------------------------------
 // Server lifecycle
@@ -82,22 +103,35 @@ async fn start(state: &'static CoreState, port: u32) -> Result<McpServerHandle, 
         .await
         .map_err(|e| format!("cannot bind 127.0.0.1:{port}: {e}"))?;
 
-    let (shutdown_tx, mut shutdown_rx) = oneshot::channel::<()>();
+    let ct = CancellationToken::new();
+    let service = StreamableHttpService::new(
+        move || Ok::<_, std::io::Error>(VeyakMcp::new(state)),
+        LocalSessionManager::default().into(),
+        // Plain JSON responses: every request here is a simple
+        // request/response (no server-initiated streams), and the settings
+        // UI probes expect ordinary JSON. No legacy sessions either — the
+        // server keeps no per-connection state.
+        StreamableHttpServerConfig::default()
+            .with_json_response(true)
+            .with_legacy_session_mode(false)
+            .with_cancellation_token(ct.child_token()),
+    );
 
+    let router = axum::Router::new().route_service("/mcp", service).route(
+        "/health",
+        axum::routing::get(|| async {
+            axum::Json(json!({"status": "ok", "name": MCP_SERVER_NAME}))
+        }),
+    );
+
+    let (shutdown_tx, shutdown_rx) = oneshot::channel::<()>();
     let task = tokio::spawn(async move {
-        loop {
-            tokio::select! {
-                _ = &mut shutdown_rx => break,
-                accepted = listener.accept() => {
-                    match accepted {
-                        Ok((stream, _)) => {
-                            tokio::spawn(handle_connection(state, stream));
-                        }
-                        Err(_) => break,
-                    }
-                }
-            }
-        }
+        let _ = axum::serve(listener, router)
+            .with_graceful_shutdown(async move {
+                let _ = shutdown_rx.await;
+                ct.cancel();
+            })
+            .await;
     });
 
     log::info!("MCP server listening on http://127.0.0.1:{port}/mcp");
@@ -108,180 +142,85 @@ async fn start(state: &'static CoreState, port: u32) -> Result<McpServerHandle, 
     })
 }
 
-// ---------------------------------------------------------------------------
-// Minimal HTTP/1.1 handling
-// ---------------------------------------------------------------------------
-
-async fn handle_connection(state: &'static CoreState, mut stream: tokio::net::TcpStream) {
-    let mut buf = Vec::with_capacity(4096);
-    let mut chunk = [0u8; 8192];
-
-    // Read until end of headers.
-    let header_end = loop {
-        match stream.read(&mut chunk).await {
-            Ok(0) => return,
-            Ok(n) => {
-                buf.extend_from_slice(&chunk[..n]);
-                if let Some(pos) = find_subslice(&buf, b"\r\n\r\n") {
-                    break pos + 4;
-                }
-                if buf.len() > 64 * 1024 {
-                    return; // headers too large — bail
-                }
-            }
-            Err(_) => return,
-        }
-    };
-
-    let head = String::from_utf8_lossy(&buf[..header_end]).to_string();
-    let mut lines = head.lines();
-    let request_line = lines.next().unwrap_or("");
-    let mut parts = request_line.split_whitespace();
-    let method = parts.next().unwrap_or("");
-    let path = parts.next().unwrap_or("");
-
-    let mut content_length = 0usize;
-    for line in lines {
-        if let Some((name, value)) = line.split_once(':') {
-            if name.trim().eq_ignore_ascii_case("content-length") {
-                content_length = value.trim().parse().unwrap_or(0);
-            }
-        }
-    }
-
-    // Read the remaining body bytes.
-    let mut body = buf[header_end..].to_vec();
-    while body.len() < content_length {
-        match stream.read(&mut chunk).await {
-            Ok(0) => break,
-            Ok(n) => body.extend_from_slice(&chunk[..n]),
-            Err(_) => return,
-        }
-    }
-    body.truncate(content_length);
-
-    let (status, content_type, payload) = route(state, method, path, &body).await;
-    let response = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-        payload.len()
-    );
-    let _ = stream.write_all(response.as_bytes()).await;
-    let _ = stream.write_all(&payload).await;
-    let _ = stream.shutdown().await;
+/// Run the MCP server over stdio (the `veyak-mcp` binary's entry point).
+/// stdout is the protocol channel — all diagnostics must go to stderr.
+pub async fn serve_stdio(state: &'static CoreState) -> Result<(), String> {
+    use rmcp::{transport::stdio, ServiceExt};
+    let service = VeyakMcp::new(state)
+        .serve(stdio())
+        .await
+        .map_err(|e| format!("MCP stdio startup failed: {e}"))?;
+    service
+        .waiting()
+        .await
+        .map(|_| ())
+        .map_err(|e| format!("MCP stdio server error: {e}"))
 }
 
-async fn route(
+// ---------------------------------------------------------------------------
+// Server handler (protocol machinery lives in rmcp)
+// ---------------------------------------------------------------------------
+
+/// MCP server handler over the app's core state. The SDK implements
+/// `initialize` (legacy), `server/discover` (modern), version negotiation and
+/// result shaping; we only provide identity, the tool list and tool calls.
+#[derive(Clone)]
+pub struct VeyakMcp {
     state: &'static CoreState,
-    method: &str,
-    path: &str,
-    body: &[u8],
-) -> (&'static str, &'static str, Vec<u8>) {
-    match (method, path) {
-        ("GET", "/health") => (
-            "200 OK",
-            "application/json",
-            json!({"status": "ok", "name": MCP_SERVER_NAME})
-                .to_string()
-                .into_bytes(),
-        ),
-        ("POST", "/mcp") => {
-            let msg: Value = match serde_json::from_slice(body) {
-                Ok(v) => v,
-                Err(e) => {
-                    let err = json!({
-                        "jsonrpc": "2.0", "id": Value::Null,
-                        "error": {"code": -32700, "message": format!("Parse error: {e}")},
-                    });
-                    return ("200 OK", "application/json", err.to_string().into_bytes());
-                }
-            };
-            match handle_message(state, msg).await {
-                Some(resp) => ("200 OK", "application/json", resp.to_string().into_bytes()),
-                // Notification — nothing to return.
-                None => ("202 Accepted", "text/plain", Vec::new()),
-            }
-        }
-        ("GET", "/mcp") | ("DELETE", "/mcp") => (
-            "405 Method Not Allowed",
-            "application/json",
-            json!({"error": "This server supports POST-only streamable HTTP; SSE is not enabled"})
-                .to_string()
-                .into_bytes(),
-        ),
-        _ => (
-            "404 Not Found",
-            "application/json",
-            json!({"error": "not found"}).to_string().into_bytes(),
-        ),
+}
+
+impl VeyakMcp {
+    pub fn new(state: &'static CoreState) -> Self {
+        Self { state }
     }
 }
 
-fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    haystack.windows(needle.len()).position(|w| w == needle)
+impl ServerHandler for VeyakMcp {
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+            .with_server_info(Implementation::new(
+                MCP_SERVER_NAME,
+                env!("CARGO_PKG_VERSION"),
+            ))
+            .with_instructions(
+                "Veyak API studio — manage workspaces, collections, requests, \
+                 environments and history, and send HTTP requests.",
+            )
+    }
+
+    fn list_tools(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> impl std::future::Future<Output = Result<ListToolsResult, McpError>> + Send + '_ {
+        std::future::ready(Ok(list_tools_result()))
+    }
+
+    fn call_tool(
+        &self,
+        request: CallToolRequestParams,
+        _context: RequestContext<RoleServer>,
+    ) -> impl std::future::Future<Output = Result<CallToolResponse, McpError>> + Send + '_ {
+        async move {
+            let args = Value::Object(request.arguments.unwrap_or_default());
+            // Tool failures are tool results (isError: true), not protocol
+            // errors — the caller should read the message.
+            let result = match dispatch_tool(self.state, request.name.as_ref(), args).await {
+                Ok(text) => CallToolResult::success(vec![ContentBlock::text(text)]),
+                Err(e) => CallToolResult::error(vec![ContentBlock::text(e)]),
+            };
+            Ok(result.into())
+        }
+    }
 }
 
-// ---------------------------------------------------------------------------
-// JSON-RPC message handling (shared with the stdio binary)
-// ---------------------------------------------------------------------------
-
-/// Handle one JSON-RPC message. Returns `None` for notifications.
-pub async fn handle_message(state: &CoreState, msg: Value) -> Option<Value> {
-    let id = msg.get("id").cloned();
-    let method = msg.get("method").and_then(Value::as_str).unwrap_or("");
-
-    let id = id?; // notification — no response
-
-    Some(match method {
-        "initialize" => json!({
-            "jsonrpc": "2.0",
-            "id": id,
-            "result": {
-                "protocolVersion": MCP_PROTOCOL_VERSION,
-                "capabilities": { "tools": {} },
-                "serverInfo": {
-                    "name": MCP_SERVER_NAME,
-                    "version": env!("CARGO_PKG_VERSION"),
-                },
-            },
-        }),
-        "ping" => json!({ "jsonrpc": "2.0", "id": id, "result": {} }),
-        "tools/list" => json!({
-            "jsonrpc": "2.0",
-            "id": id,
-            "result": { "tools": tool_descriptors() },
-        }),
-        "tools/call" => {
-            let params = msg.get("params").cloned().unwrap_or(Value::Null);
-            let name = params.get("name").and_then(Value::as_str).unwrap_or("");
-            let args = params
-                .get("arguments")
-                .cloned()
-                .unwrap_or_else(|| json!({}));
-            match call_tool(state, name, args).await {
-                Ok(text) => json!({
-                    "jsonrpc": "2.0",
-                    "id": id,
-                    "result": {
-                        "content": [{ "type": "text", "text": text }],
-                        "isError": false,
-                    },
-                }),
-                Err(e) => json!({
-                    "jsonrpc": "2.0",
-                    "id": id,
-                    "result": {
-                        "content": [{ "type": "text", "text": e }],
-                        "isError": true,
-                    },
-                }),
-            }
-        }
-        other => json!({
-            "jsonrpc": "2.0",
-            "id": id,
-            "error": {"code": -32601, "message": format!("Method not found: {other}")},
-        }),
-    })
+/// Build the `tools/list` result from the JSON catalog, with the caching
+/// hints the 2026-07-28 revision requires on cacheable results.
+fn list_tools_result() -> ListToolsResult {
+    let tools: Vec<Tool> = serde_json::from_value(tool_descriptors()).unwrap_or_default();
+    ListToolsResult::with_all_items(tools)
+        .with_ttl_ms(CACHE_TTL_MS)
+        .with_cache_scope(CacheScope::Public)
 }
 
 // ---------------------------------------------------------------------------
@@ -665,7 +604,7 @@ async fn resolve_collection_id(state: &CoreState, arg: Option<&str>) -> Result<S
 }
 
 /// Dispatch a `tools/call` invocation.
-pub async fn call_tool(state: &CoreState, name: &str, args: Value) -> Result<String, String> {
+pub async fn dispatch_tool(state: &CoreState, name: &str, args: Value) -> Result<String, String> {
     match name {
         "get_active_state" => {
             let active = workspaces::get_active_state_full(state)
@@ -751,7 +690,7 @@ pub async fn call_tool(state: &CoreState, name: &str, args: Value) -> Result<Str
                 _ => {
                     return Err("Only HTTP requests can be sent with send_request; \
                                 this is a WebSocket/gRPC/GraphQL request"
-                        .to_string())
+                        .to_string());
                 }
             };
             let response = http::send_request(state, api_req)
@@ -982,3 +921,58 @@ pub async fn call_tool(state: &CoreState, name: &str, args: Value) -> Result<Str
 
 /// Shared state slot type for [`CoreState`].
 pub type McpServerSlot = Mutex<Option<McpServerHandle>>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_state() -> CoreState {
+        let dir = std::env::temp_dir().join(format!("veyak-mcp-test-{}", uuid::Uuid::new_v4()));
+        CoreState::init_at(dir).expect("test state")
+    }
+
+    #[test]
+    fn tool_catalog_converts_to_rmcp_tools() {
+        let result = list_tools_result();
+        assert_eq!(result.ttl_ms, Some(CACHE_TTL_MS));
+        assert_eq!(result.cache_scope, Some(CacheScope::Public));
+        assert_eq!(result.tools.len(), 31);
+        for tool in &result.tools {
+            assert!(!tool.name.is_empty());
+            assert!(tool.description.is_some());
+            assert_eq!(
+                tool.input_schema.get("type").and_then(Value::as_str),
+                Some("object")
+            );
+        }
+        // Deterministic order (spec 2026-07-28 SHOULD): first tool is stable.
+        assert_eq!(result.tools[0].name.as_ref(), "get_active_state");
+    }
+
+    #[test]
+    fn server_identity_advertises_tools() {
+        let state = Box::leak(Box::new(test_state()));
+        let info = VeyakMcp::new(state).get_info();
+        assert!(info.capabilities.tools.is_some());
+        assert_eq!(info.server_info.name, MCP_SERVER_NAME);
+        assert!(info.instructions.is_some());
+    }
+
+    #[tokio::test]
+    async fn dispatch_unknown_tool_is_a_tool_error() {
+        let state = test_state();
+        let err = dispatch_tool(&state, "no_such_tool", json!({}))
+            .await
+            .unwrap_err();
+        assert!(err.contains("Unknown tool"));
+    }
+
+    #[tokio::test]
+    async fn dispatch_get_active_state_works_on_empty_state() {
+        let state = test_state();
+        let out = dispatch_tool(&state, "get_active_state", json!({}))
+            .await
+            .expect("active state");
+        assert!(out.contains("activeWorkspaceId"));
+    }
+}

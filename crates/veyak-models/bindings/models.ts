@@ -32,7 +32,7 @@ export type AppSettings = { followRedirects: boolean, maxRedirects: number,
  * certificates" toggle) rather than mirroring reqwest's "danger_*"
  * naming directly.
  */
-verifySslCertificates: boolean, timeoutMs: bigint, userAgent: string, proxyUrl: string | null, font: FontSettings, };
+verifySslCertificates: boolean, timeoutMs: bigint, userAgent: string, proxyUrl: string | null, font: FontSettings, mcp: McpSettings, };
 
 export type AuthConfig = { type: AuthType, basic: BasicAuth | null, bearer: BearerAuth | null, apiKey: ApiKeyAuth | null, };
 
@@ -213,6 +213,13 @@ export type ImportFormat = "auto" | "postman" | "postmanenvironment" | "insomnia
 export type ImportSummary = { collectionsCount: number, foldersCount: number, requestsCount: number, environmentsCount: number, warnings: Array<string>, };
 
 export type KeyValueRow = { id: string, key: string, value: string, enabled: boolean, };
+
+/**
+ * Embedded MCP (Model Context Protocol) server settings — when enabled the
+ * app itself serves MCP over HTTP on `127.0.0.1`, so AI agents and tools
+ * can drive the app without installing a separate binary.
+ */
+export type McpSettings = { enabled: boolean, port: number, };
 
 export type PluginHook = "preRequest" | "postResponse";
 
