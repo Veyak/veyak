@@ -10,8 +10,16 @@ import '../ui/studio_ui.dart';
 import '../utils/theme_import.dart';
 
 /// Fresh Studio theme picker — live preview on hover, apply on confirm.
-class ThemePickerModal extends StatelessWidget {
+class ThemePickerModal extends StatefulWidget {
   const ThemePickerModal({super.key});
+
+  @override
+  State<ThemePickerModal> createState() => _ThemePickerModalState();
+}
+
+class _ThemePickerModalState extends State<ThemePickerModal> {
+  String _query = '';
+  m.ThemeVariant? _variant; // null = all variants
 
   @override
   Widget build(BuildContext context) {
@@ -19,14 +27,25 @@ class ThemePickerModal extends StatelessWidget {
     final varta = context.read<VartaStore>();
 
     void close() {
-      ws.revertThemePreview();
+      // Don't revert the hover preview here: the titlebar's preview bar
+      // (Apply / Revert) is the accept/reject affordance, and it only
+      // becomes reachable once this modal is gone. Reverting on close
+      // would dismiss it before the user can decide — Revert there is
+      // the real cancel.
       varta.closeThemePicker();
     }
 
+    final q = _query.trim().toLowerCase();
+    final themes = ws.themes.where((theme) {
+      if (_variant != null && theme.variant != _variant) return false;
+      if (q.isEmpty) return true;
+      return _matches(theme, q);
+    }).toList();
+
     return StudioModal(
       title: 'Themes',
-      width: 640,
-      height: 480,
+      width: 720,
+      height: 560,
       onClose: close,
       actions: [
         StudioButton(
@@ -36,43 +55,80 @@ class ThemePickerModal extends StatelessWidget {
           onPressed: () => _openRegistry(context),
         ),
       ],
-      child: SizedBox(
-        height: 380,
-        child: ws.themes.isEmpty
-            ? const StudioPlaceholder(
-                icon: CupertinoIcons.paintbrush,
-                title: 'No themes found',
-              )
-            : GridView.count(
-                crossAxisCount: 2,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 2.6,
-                children: [
-                  for (final theme in ws.themes)
-                    _ThemeCard(
-                      theme: theme,
-                      active: ws.activeThemeId == theme.id,
-                      onPreview: () => ws.previewTheme(theme),
-                      onApply: () async {
-                        await ws.setActiveThemeId(theme.id);
-                        varta.closeThemePicker();
-                      },
-                      onDelete: theme.isBuiltin
-                          ? null
-                          : () async {
-                              final ok = await showStudioConfirm(
-                                context,
-                                title: 'Delete theme',
-                                message: 'Delete "${theme.name}"?',
-                              );
-                              if (ok) {
-                                await ws.deleteCustomTheme(theme.id);
-                              }
-                            },
-                    ),
-                ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: StudioField(
+                  hint: 'Search themes…',
+                  dense: true,
+                  onChanged: (v) => setState(() => _query = v),
+                ),
               ),
+              const SizedBox(width: 10),
+              StudioChip(
+                label: 'All',
+                selected: _variant == null,
+                onTap: () => setState(() => _variant = null),
+              ),
+              const SizedBox(width: 6),
+              StudioChip(
+                label: 'Dark',
+                selected: _variant == m.ThemeVariant.dark,
+                onTap: () =>
+                    setState(() => _variant = m.ThemeVariant.dark),
+              ),
+              const SizedBox(width: 6),
+              StudioChip(
+                label: 'Light',
+                selected: _variant == m.ThemeVariant.light,
+                onTap: () =>
+                    setState(() => _variant = m.ThemeVariant.light),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 420,
+            child: themes.isEmpty
+                ? const StudioPlaceholder(
+                    icon: CupertinoIcons.paintbrush,
+                    title: 'No themes found',
+                  )
+                : GridView.count(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 2.35,
+                    children: [
+                      for (final theme in themes)
+                        _ThemeCard(
+                          theme: theme,
+                          active: ws.activeThemeId == theme.id,
+                          onPreview: () => ws.previewTheme(theme),
+                          onApply: () async {
+                            await ws.setActiveThemeId(theme.id);
+                            varta.closeThemePicker();
+                          },
+                          onDelete: theme.isBuiltin
+                              ? null
+                              : () async {
+                                  final ok = await showStudioConfirm(
+                                    context,
+                                    title: 'Delete theme',
+                                    message: 'Delete "${theme.name}"?',
+                                  );
+                                  if (ok) {
+                                    await ws.deleteCustomTheme(theme.id);
+                                  }
+                                },
+                        ),
+                    ],
+                  ),
+          ),
+        ],
       ),
     );
   }
@@ -121,9 +177,9 @@ class _ThemeCardState extends State<_ThemeCard> {
         onTap: widget.onApply,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 100),
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: preview.panel,
+            color: _hover ? t.panelRaised : t.panel,
             borderRadius: BorderRadius.circular(t.radiusLg),
             border: Border.all(
               color: widget.active
@@ -137,25 +193,22 @@ class _ThemeCardState extends State<_ThemeCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Expanded(child: _ThemeThumbnail(preview: preview)),
+              const SizedBox(height: 8),
               Row(
                 children: [
-                  // Mini palette swatches
-                  for (final c in [
-                    preview.primary,
-                    preview.secondary,
-                    preview.success,
-                    preview.warning,
-                  ])
-                    Container(
-                      width: 12,
-                      height: 12,
-                      margin: const EdgeInsets.only(right: 4),
-                      decoration: BoxDecoration(
-                        color: c,
-                        borderRadius: BorderRadius.circular(4),
+                  Expanded(
+                    child: Text(
+                      theme.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: t.textPrimary,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                  const Spacer(),
+                  ),
                   if (widget.active)
                     Icon(CupertinoIcons.checkmark_circle_fill,
                         size: 14, color: t.primary),
@@ -167,27 +220,125 @@ class _ThemeCardState extends State<_ThemeCard> {
                     ),
                 ],
               ),
-              const Spacer(),
+              const SizedBox(height: 2),
               Text(
-                theme.name,
+                '${theme.author.isEmpty ? 'unknown' : theme.author} · '
+                'v${theme.version} · ${_variantLabel(theme.variant)}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: preview.textPrimary,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Text(
-                theme.author.isNotEmpty ? theme.author : theme.variant.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style:
-                    TextStyle(color: preview.textMuted, fontSize: 10.5),
+                style: TextStyle(color: t.textMuted, fontSize: 10.5),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Mini app-window mockup rendered in a theme's own colors — a much truer
+/// preview of the installed result than bare palette swatches.
+class _ThemeThumbnail extends StatelessWidget {
+  final StudioTheme preview;
+  const _ThemeThumbnail({required this.preview});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: preview.bg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: preview.borderMuted),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          // Sidebar strip
+          Container(
+            width: 24,
+            color: preview.panel,
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              children: [
+                Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    color: preview.primary,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                for (var i = 0; i < 3; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Container(
+                      width: 12,
+                      height: 3,
+                      color: preview.border,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          // Main pane: address bar, body lines, primary action
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 20,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: preview.methodColor('GET'),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Container(
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: preview.panelRaised,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    width: 56,
+                    height: 5,
+                    color: preview.textPrimary.withAlpha(200),
+                  ),
+                  const SizedBox(height: 4),
+                  Container(
+                    width: 38,
+                    height: 4,
+                    color: preview.textMuted,
+                  ),
+                  const Spacer(),
+                  Align(
+                    alignment: Alignment.bottomRight,
+                    child: Container(
+                      width: 28,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: preview.primary,
+                        borderRadius: BorderRadius.circular(4.5),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -206,8 +357,7 @@ class ThemeRegistryModal extends StatefulWidget {
   final VoidCallback onClose;
   const ThemeRegistryModal({super.key, required this.onClose});
 
-  static const String registryUrl =
-      'https://veyak.iamdhakrey.dev/themes/registry.json';
+  static const String registryUrl = 'https://veyak.app/themes/registry.json';
 
   @override
   State<ThemeRegistryModal> createState() => _ThemeRegistryModalState();
@@ -217,6 +367,7 @@ class _ThemeRegistryModalState extends State<ThemeRegistryModal> {
   bool _loading = true;
   String? _error;
   List<m.Theme> _themes = const [];
+  String _query = '';
 
   @override
   void initState() {
@@ -262,55 +413,80 @@ class _ThemeRegistryModalState extends State<ThemeRegistryModal> {
   @override
   Widget build(BuildContext context) {
     final t = context.studio;
-    final ws = context.read<WorkspaceStore>();
+    final ws = context.watch<WorkspaceStore>();
+
+    final q = _query.trim().toLowerCase();
+    final filtered =
+        _themes.where((theme) => q.isEmpty || _matches(theme, q)).toList();
 
     return StudioModal(
       title: 'Theme registry',
-      width: 520,
-      height: 480,
+      width: 560,
+      height: 520,
       onClose: widget.onClose,
-      child: SizedBox(
-        height: 380,
-        child: _loading
-            ? const Center(child: StudioSpinner(size: 20))
-            : _error != null
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(CupertinoIcons.exclamationmark_triangle,
-                            size: 24, color: t.warning),
-                        const SizedBox(height: 10),
-                        Text(
-                          _error!,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              color: t.textSecondary, fontSize: 12),
-                        ),
-                        const SizedBox(height: 12),
-                        StudioButton(
-                          label: 'Retry',
-                          compact: true,
-                          onPressed: _fetch,
-                        ),
-                      ],
-                    ),
-                  )
-                : _themes.isEmpty
-                    ? const StudioPlaceholder(
-                        icon: CupertinoIcons.paintbrush,
-                        title: 'No themes published yet',
-                      )
-                    : ListView(
-                        children: [
-                          for (final theme in _themes)
-                            _RegistryThemeTile(
-                              theme: theme,
-                              onInstall: () =>
-                                  ws.openInstallThemeModal(theme),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          StudioField(
+            hint: 'Search registry…',
+            dense: true,
+            onChanged: (v) => setState(() => _query = v),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 380,
+            child: _loading
+                ? const Center(child: StudioSpinner(size: 20))
+                : _error != null
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(CupertinoIcons.exclamationmark_triangle,
+                                size: 24, color: t.warning),
+                            const SizedBox(height: 10),
+                            Text(
+                              _error!,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  color: t.textSecondary, fontSize: 12),
                             ),
-                        ],
-                      ),
+                            const SizedBox(height: 12),
+                            StudioButton(
+                              label: 'Retry',
+                              compact: true,
+                              onPressed: _fetch,
+                            ),
+                          ],
+                        ),
+                      )
+                    : filtered.isEmpty
+                        ? const StudioPlaceholder(
+                            icon: CupertinoIcons.paintbrush,
+                            title: 'No themes published yet',
+                          )
+                        : ListView(
+                            children: [
+                              for (final theme in filtered)
+                                _RegistryThemeTile(
+                                  theme: theme,
+                                  installed:
+                                      _installedTheme(ws.themes, theme.id),
+                                  onInstall: () {
+                                    // The registry is a raw OverlayEntry and
+                                    // paints above the widget-tree modals —
+                                    // opening the install modal without
+                                    // closing the registry first would leave
+                                    // the install popup hidden behind this
+                                    // browser.
+                                    widget.onClose();
+                                    ws.openInstallThemeModal(theme);
+                                  },
+                                ),
+                            ],
+                          ),
+          ),
+        ],
       ),
     );
   }
@@ -318,38 +494,40 @@ class _ThemeRegistryModalState extends State<ThemeRegistryModal> {
 
 class _RegistryThemeTile extends StatelessWidget {
   final m.Theme theme;
+
+  /// The locally installed copy of this theme, when present.
+  final m.Theme? installed;
   final VoidCallback onInstall;
-  const _RegistryThemeTile({required this.theme, required this.onInstall});
+
+  const _RegistryThemeTile({
+    required this.theme,
+    required this.installed,
+    required this.onInstall,
+  });
 
   @override
   Widget build(BuildContext context) {
     final t = context.studio;
     final preview = StudioTheme.fromModel(theme);
+    final hasUpdate = installed != null &&
+        _compareVersions(theme.version, installed!.version) > 0;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: preview.panel,
+        color: t.panel,
         borderRadius: BorderRadius.circular(t.radiusMd),
         border: Border.all(color: t.borderMuted),
       ),
       child: Row(
         children: [
-          for (final c in [
-            preview.primary,
-            preview.secondary,
-            preview.success,
-          ])
-            Container(
-              width: 14,
-              height: 14,
-              margin: const EdgeInsets.only(right: 5),
-              decoration: BoxDecoration(
-                color: c,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-          const SizedBox(width: 6),
+          SizedBox(
+            width: 108,
+            height: 62,
+            child: _ThemeThumbnail(preview: preview),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -359,29 +537,49 @@ class _RegistryThemeTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: preview.textPrimary,
+                    color: t.textPrimary,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+                if (theme.description.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    theme.description,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: t.textSecondary, fontSize: 11),
+                  ),
+                ],
+                const SizedBox(height: 3),
                 Text(
                   '${theme.author.isEmpty ? 'unknown' : theme.author} · '
-                  'v${theme.version} · ${theme.variant.name}',
+                  'v${theme.version} · ${_variantLabel(theme.variant)}'
+                  '${theme.license.isEmpty ? '' : ' · ${theme.license}'}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style:
-                      TextStyle(color: preview.textMuted, fontSize: 10.5),
+                  style: TextStyle(color: t.textMuted, fontSize: 10.5),
                 ),
               ],
             ),
           ),
-          StudioButton(
-            label: 'Install',
-            icon: CupertinoIcons.cloud_download,
-            kind: StudioButtonKind.primary,
-            compact: true,
-            onPressed: onInstall,
-          ),
+          const SizedBox(width: 10),
+          if (installed != null && !hasUpdate)
+            const StudioButton(
+              label: 'Installed',
+              icon: CupertinoIcons.checkmark,
+              kind: StudioButtonKind.ghost,
+              compact: true,
+              onPressed: null,
+            )
+          else
+            StudioButton(
+              label: hasUpdate ? 'Update' : 'Install',
+              icon: CupertinoIcons.cloud_download,
+              kind: StudioButtonKind.primary,
+              compact: true,
+              onPressed: onInstall,
+            ),
         ],
       ),
     );
@@ -475,3 +673,36 @@ class ThemeInstallModal extends StatelessWidget {
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+bool _matches(m.Theme theme, String query) {
+  return theme.name.toLowerCase().contains(query) ||
+      theme.author.toLowerCase().contains(query) ||
+      theme.description.toLowerCase().contains(query) ||
+      theme.tags.any((tag) => tag.toLowerCase().contains(query));
+}
+
+m.Theme? _installedTheme(List<m.Theme> themes, String id) {
+  for (final t in themes) {
+    if (t.id == id) return t;
+  }
+  return null;
+}
+
+/// Compares two semver-ish version strings; positive when [a] is newer.
+int _compareVersions(String a, String b) {
+  final pa = a.split('.').map((s) => int.tryParse(s) ?? 0).toList();
+  final pb = b.split('.').map((s) => int.tryParse(s) ?? 0).toList();
+  for (var i = 0; i < pa.length || i < pb.length; i++) {
+    final x = i < pa.length ? pa[i] : 0;
+    final y = i < pb.length ? pb[i] : 0;
+    if (x != y) return x - y;
+  }
+  return 0;
+}
+
+String _variantLabel(m.ThemeVariant v) =>
+    v.name.isEmpty ? v.name : '${v.name[0].toUpperCase()}${v.name.substring(1)}';
