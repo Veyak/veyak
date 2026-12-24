@@ -1799,7 +1799,7 @@ class _StudioSelectableTextState extends State<StudioSelectableText>
 // Scroll wrapper with themed scrollbar
 // ---------------------------------------------------------------------------
 
-class StudioScroll extends StatelessWidget {
+class StudioScroll extends StatefulWidget {
   final Widget child;
   final ScrollController? controller;
   final EdgeInsetsGeometry? padding;
@@ -1814,19 +1814,39 @@ class StudioScroll extends StatelessWidget {
   });
 
   @override
+  State<StudioScroll> createState() => _StudioScrollState();
+}
+
+class _StudioScrollState extends State<StudioScroll> {
+  // RawScrollbar with a null controller falls back to the ambient
+  // PrimaryScrollController, which this app never registers — every
+  // StudioScroll then logged "Scrollbar's ScrollController has no
+  // ScrollPosition attached". Use an internal controller instead.
+  ScrollController? _fallback;
+
+  ScrollController get _effective =>
+      widget.controller ?? (_fallback ??= ScrollController());
+
+  @override
+  void dispose() {
+    _fallback?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = context.studio;
     return RawScrollbar(
-      controller: controller,
+      controller: _effective,
       thumbVisibility: true,
       thickness: 8,
       radius: const Radius.circular(99),
       thumbColor: t.border,
       child: SingleChildScrollView(
-        controller: controller,
-        scrollDirection: axis,
-        padding: padding,
-        child: child,
+        controller: _effective,
+        scrollDirection: widget.axis,
+        padding: widget.padding,
+        child: widget.child,
       ),
     );
   }
