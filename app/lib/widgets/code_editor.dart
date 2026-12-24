@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../ui/studio_ui.dart';
 import '../utils/syntax_highlighter.dart';
 
@@ -116,42 +118,61 @@ class CodeEditorState extends State<CodeEditor> {
         border: Border.all(color: focused ? t.primary : t.borderMuted),
       ),
       clipBehavior: Clip.hardEdge,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.showLineNumbers)
-            Container(
-              width: 42,
-              decoration: BoxDecoration(
-                color: t.panel.withAlpha(120),
-                border: Border(right: BorderSide(color: t.borderMuted)),
-              ),
-              padding: const EdgeInsets.only(top: 10),
-              child: ListView.builder(
-                controller: _gutterScroll,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: lineCount,
-                itemBuilder: (context, i) => SizedBox(
-                  height: lineHeightPx,
-                  child: Text(
-                    '${i + 1}',
-                    textAlign: TextAlign.center,
-                    style: t.monoStyle.copyWith(
-                      fontSize: t.fontSize - 2,
-                      height: t.lineHeight * t.fontSize / (t.fontSize - 2),
-                      color: t.textMuted,
+      // The Row below uses CrossAxisAlignment.stretch so the gutter matches
+      // the editor height — but stretch with an unbounded parent height
+      // forces infinite height on children and wedges the frame scheduler
+      // (the !semantics.parentDataDirty flood). When the editor doesn't
+      // expand and the parent gives no height bound (e.g. inside a
+      // SingleChildScrollView or a non-flex Column slot), derive the height
+      // from the content instead.
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final row = Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.showLineNumbers)
+                Container(
+                  width: 42,
+                  decoration: BoxDecoration(
+                    color: t.panel.withAlpha(120),
+                    border: Border(right: BorderSide(color: t.borderMuted)),
+                  ),
+                  padding: const EdgeInsets.only(top: 10),
+                  child: ListView.builder(
+                    controller: _gutterScroll,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: lineCount,
+                    itemBuilder: (context, i) => SizedBox(
+                      height: lineHeightPx,
+                      child: Text(
+                        '${i + 1}',
+                        textAlign: TextAlign.center,
+                        style: t.monoStyle.copyWith(
+                          fontSize: t.fontSize - 2,
+                          height: t.lineHeight * t.fontSize / (t.fontSize - 2),
+                          color: t.textMuted,
+                        ),
+                      ),
                     ),
                   ),
                 ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child:
+                      widget.expands ? SizedBox.expand(child: editor) : editor,
+                ),
               ),
-            ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: widget.expands ? SizedBox.expand(child: editor) : editor,
-            ),
-          ),
-        ],
+            ],
+          );
+          if (widget.expands || constraints.hasBoundedHeight) return row;
+          // 10px vertical padding on both sides of the EditableText.
+          final contentHeight = lineCount * lineHeightPx + 20;
+          return SizedBox(
+            height: math.max(widget.minHeight, contentHeight),
+            child: row,
+          );
+        },
       ),
     );
   }
