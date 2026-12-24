@@ -153,6 +153,7 @@ void main() {
     expect(find.text('Create volume'), findsOneWidget);
     expect(find.text('Success'), findsOneWidget);
     expect(find.text('Failed'), findsOneWidget);
+    expect(find.text('START'), findsOneWidget);
   });
 }
 

@@ -274,14 +274,17 @@ class _GraphLayout {
   });
 }
 
-const _nodeW = 190.0;
-const _nodeH = 64.0;
-const _termW = 120.0;
-const _termH = 44.0;
+const _nodeW = 210.0;
+const _nodeH = 78.0;
+const _termW = 150.0;
+const _termH = 48.0;
+const _startW = 110.0;
+const _startH = 44.0;
 const _hGap = 110.0;
 const _vGap = 30.0;
 const _pad = 40.0;
 
+const _startId = '__start__';
 const _successId = '__success__';
 const _failureId = '__failure__';
 
@@ -371,7 +374,8 @@ _GraphLayout _computeLayout(Workflow wf) {
       final w = isTerm ? _termW : _nodeW;
       final hh = isTerm ? _termH : _nodeH;
       rects[id] = Rect.fromLTWH(
-        _pad + l * (_nodeW + _hGap),
+        // +1 slot: layer 0 of the canvas is the START node.
+        _pad + (l + 1) * (_nodeW + _hGap),
         y + (_nodeH - hh) / 2,
         w,
         hh,
@@ -380,7 +384,16 @@ _GraphLayout _computeLayout(Workflow wf) {
     }
   });
 
-  final width = _pad * 2 + maxL * (_nodeW + _hGap) + _nodeW;
+  // START node: leftmost slot, vertically aligned with the first step.
+  final firstRect = rects[steps.first.id]!;
+  rects[_startId] = Rect.fromLTWH(
+    _pad,
+    firstRect.center.dy - _startH / 2,
+    _startW,
+    _startH,
+  );
+
+  final width = _pad * 2 + (maxL + 1) * (_nodeW + _hGap) + _nodeW;
   final height = _pad * 2 + contentH;
 
   // Edges. Slots de-overlap parallel edges between the same node pair.
@@ -400,10 +413,11 @@ _GraphLayout _computeLayout(Workflow wf) {
     final s = steps[i];
     final defaultTarget =
         i + 1 < steps.length ? steps[i + 1].id : _successId;
+    if (i == 0) addEdge(_startId, s.id, '', _EdgeKind.fallback, false);
     addEdge(s.id, defaultTarget, s.onStatus.isEmpty ? '' : 'else',
         _EdgeKind.fallback, false);
     for (final r in s.onStatus) {
-      final label = r.status == 0 ? 'any' : '${r.status}';
+      final label = _statusLabel(r.status);
       switch (r.action) {
         case StepAction_Continue():
           addEdge(s.id, defaultTarget, label, _EdgeKind.forward, false);
@@ -427,6 +441,32 @@ _GraphLayout _computeLayout(Workflow wf) {
     hasSuccess: hasSuccess,
     hasFailure: hasFailure,
   );
+}
+
+/// Edge label for a status rule: the code plus a reason phrase for common
+/// codes, so the graph reads "200 OK" / "401 Unauthorized" at a glance.
+String _statusLabel(int status) {
+  const reasons = {
+    200: 'OK',
+    201: 'Created',
+    202: 'Accepted',
+    204: 'No Content',
+    301: 'Redirect',
+    400: 'Bad Request',
+    401: 'Unauthorized',
+    403: 'Forbidden',
+    404: 'Not Found',
+    409: 'Conflict',
+    422: 'Unprocessable',
+    429: 'Too Many Requests',
+    500: 'Server Error',
+    502: 'Bad Gateway',
+    503: 'Unavailable',
+    504: 'Timeout',
+  };
+  if (status == 0) return 'any';
+  final reason = reasons[status];
+  return reason == null ? '$status' : '$status $reason';
 }
 
 // ---------------------------------------------------------------------------
@@ -454,59 +494,89 @@ class _WorkflowGraph extends StatelessWidget {
     final layout = _computeLayout(workflow);
 
     return ClipRect(
-      child: InteractiveViewer(
-        constrained: false,
-        boundaryMargin: const EdgeInsets.all(240),
-        minScale: 0.3,
-        maxScale: 2.5,
-        child: GestureDetector(
-          onTap: () => onSelect(null),
-          child: SizedBox(
-            width: layout.width,
-            height: layout.height,
-            child: Stack(
-              children: [
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  child: CustomPaint(
-                    size: Size(layout.width, layout.height),
-                    painter: _EdgePainter(layout: layout, t: t),
-                  ),
-                ),
-                for (var i = 0; i < workflow.steps.length; i++)
-                  Positioned.fromRect(
-                    rect: layout.nodes[workflow.steps[i].id]!,
-                    child: _StepNode(
-                      step: workflow.steps[i],
-                      index: i,
-                      run: run,
-                      selected: workflow.steps[i].id == selectedId,
-                      request: requestsById[workflow.steps[i].requestId],
-                      onTap: () => onSelect(workflow.steps[i].id),
+      child: LayoutBuilder(
+        builder: (context, viewport) {
+          // Center small graphs in the viewport; large graphs pan.
+          final canvasW = math.max(layout.width, viewport.maxWidth);
+          final canvasH = math.max(layout.height, viewport.maxHeight);
+          final origin = Offset(
+            (canvasW - layout.width) / 2,
+            (canvasH - layout.height) / 2,
+          );
+          return Stack(
+            children: [
+              InteractiveViewer(
+                constrained: false,
+                boundaryMargin: const EdgeInsets.all(240),
+                minScale: 0.3,
+                maxScale: 2.5,
+                child: GestureDetector(
+                  onTap: () => onSelect(null),
+                  child: SizedBox(
+                    width: canvasW,
+                    height: canvasH,
+                    child: Stack(
+                      children: [
+                        // Grid covers the whole pannable canvas.
+                        Positioned.fill(
+                          child: CustomPaint(painter: _GridPainter(t: t)),
+                        ),
+                        Positioned(
+                          left: origin.dx,
+                          top: origin.dy,
+                          child: CustomPaint(
+                            size: Size(layout.width, layout.height),
+                            painter: _EdgePainter(layout: layout, t: t),
+                          ),
+                        ),
+                        Positioned.fromRect(
+                          rect: layout.nodes[_startId]!.shift(origin),
+                          child: const _StartNode(),
+                        ),
+                        for (var i = 0; i < workflow.steps.length; i++)
+                          Positioned.fromRect(
+                            rect: layout.nodes[workflow.steps[i].id]!
+                                .shift(origin),
+                            child: _StepNode(
+                              step: workflow.steps[i],
+                              index: i,
+                              run: run,
+                              selected: workflow.steps[i].id == selectedId,
+                              request:
+                                  requestsById[workflow.steps[i].requestId],
+                              onTap: () => onSelect(workflow.steps[i].id),
+                            ),
+                          ),
+                        Positioned.fromRect(
+                          rect: layout.nodes[_successId]!.shift(origin),
+                          child: const _TerminalNode(
+                            icon: CupertinoIcons.checkmark_circle_fill,
+                            label: 'Success',
+                            isError: false,
+                          ),
+                        ),
+                        if (layout.hasFailure)
+                          Positioned.fromRect(
+                            rect: layout.nodes[_failureId]!.shift(origin),
+                            child: const _TerminalNode(
+                              icon: CupertinoIcons.xmark_circle_fill,
+                              label: 'Failed',
+                              isError: true,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                Positioned.fromRect(
-                  rect: layout.nodes[_successId]!,
-                  child: const _TerminalNode(
-                    icon: CupertinoIcons.checkmark_circle_fill,
-                    label: 'Success',
-                    isError: false,
-                  ),
                 ),
-                if (layout.hasFailure)
-                  Positioned.fromRect(
-                    rect: layout.nodes[_failureId]!,
-                    child: const _TerminalNode(
-                      icon: CupertinoIcons.xmark_circle_fill,
-                      label: 'Failed',
-                      isError: true,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
+              ),
+              const Positioned(
+                left: 12,
+                bottom: 12,
+                child: _GraphLegend(),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -607,13 +677,107 @@ class _StepNode extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 4),
+            if (request != null) ...[
+              const SizedBox(height: 2),
+              Text(
+                requestUrl(request!),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: t.textMuted,
+                  fontSize: 9.5,
+                  fontFamily: 'monospace',
+                ),
+              ),
+            ],
+            const SizedBox(height: 3),
             Text(
               '${step.extract.length} extract · ${step.onStatus.length} rules',
               style: TextStyle(color: t.textMuted, fontSize: 10),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Entry-point pill at the left of the graph.
+class _StartNode extends StatelessWidget {
+  const _StartNode();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.studio;
+    return Container(
+      decoration: BoxDecoration(
+        color: t.panel,
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: t.primary.withAlpha(160), width: 1.4),
+        boxShadow: [
+          BoxShadow(color: t.primary.withAlpha(40), blurRadius: 14),
+        ],
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(CupertinoIcons.play_fill, size: 12, color: t.primary),
+          const SizedBox(width: 6),
+          Text(
+            'START',
+            style: TextStyle(
+              color: t.primary,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.2,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Fixed legend overlay at the bottom-left of the graph canvas.
+class _GraphLegend extends StatelessWidget {
+  const _GraphLegend();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.studio;
+
+    Widget item(Color color, String label) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration:
+                  BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 5),
+            Text(label, style: TextStyle(color: t.textMuted, fontSize: 10)),
+          ],
+        );
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: t.panel.withAlpha(230),
+        borderRadius: BorderRadius.circular(t.radiusMd),
+        border: Border.all(color: t.borderMuted),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          item(t.textMuted, 'continue / else'),
+          const SizedBox(width: 12),
+          item(t.secondary, 'goto'),
+          const SizedBox(width: 12),
+          item(t.success, 'stop · success'),
+          const SizedBox(width: 12),
+          item(t.error, 'fail'),
+        ],
       ),
     );
   }
@@ -635,23 +799,42 @@ class _TerminalNode extends StatelessWidget {
     final t = context.studio;
     final color = isError ? t.error : t.success;
     return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         color: t.panel,
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: color.withAlpha(140)),
+        borderRadius: BorderRadius.circular(t.radiusMd),
+        border: Border.all(color: color, width: 1.4),
+        boxShadow: [
+          BoxShadow(color: color.withAlpha(50), blurRadius: 16),
+        ],
       ),
-      child: Row(
+      child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 6),
+          Row(
+            children: [
+              Icon(icon, size: 13, color: color),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  isError ? 'WORKFLOW FAILED' : 'WORKFLOW COMPLETE',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
           Text(
             label,
-            style: TextStyle(
-              color: color,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-            ),
+            style: TextStyle(color: t.textMuted, fontSize: 9.5),
           ),
         ],
       ),
@@ -662,6 +845,31 @@ class _TerminalNode extends StatelessWidget {
 // ---------------------------------------------------------------------------
 // Edge painter
 // ---------------------------------------------------------------------------
+
+/// Blueprint-style background: solid fill + grid lines over the whole
+/// pannable canvas.
+class _GridPainter extends CustomPainter {
+  final StudioTheme t;
+  _GridPainter({required this.t});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = t.bg);
+    const step = 28.0;
+    final paint = Paint()
+      ..color = t.borderMuted.withAlpha(130)
+      ..strokeWidth = 0.6;
+    for (var x = 0.0; x <= size.width; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+    for (var y = 0.0; y <= size.height; y += step) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GridPainter oldDelegate) => false;
+}
 
 class _EdgePainter extends CustomPainter {
   final _GraphLayout layout;
@@ -675,7 +883,7 @@ class _EdgePainter extends CustomPainter {
       final sr = layout.nodes[e.from]!;
       final tr = layout.nodes[e.to]!;
       final color = switch (e.kind) {
-        _EdgeKind.fallback => t.textMuted.withAlpha(120),
+        _EdgeKind.fallback => t.textMuted,
         _EdgeKind.forward => t.textMuted,
         _EdgeKind.goto => t.secondary,
         _EdgeKind.stop => t.success,
@@ -690,8 +898,9 @@ class _EdgePainter extends CustomPainter {
         c1 = Offset(sr.right + 46, sr.top - 8);
         c2 = Offset(sr.right + 46, sr.bottom + 8);
       } else if (e.isBack) {
-        // Back-edge: dip below the nodes so loops read clearly.
-        final dip = 36.0 + e.slot * 16.0;
+        // Back-edge: dip below the nodes so loops read clearly. The dip
+        // grows with the spanned distance so nested loops don't collide.
+        final dip = 34.0 + (sr.center.dx - tr.center.dx).abs() * 0.14;
         p0 = Offset(sr.center.dx, sr.bottom);
         p1 = Offset(tr.center.dx, tr.bottom);
         c1 = Offset(p0.dx, p0.dy + dip);
@@ -741,14 +950,16 @@ class _EdgePainter extends CustomPainter {
     canvas.drawPath(path, Paint()..color = color);
   }
 
+  /// Filled status pill on the edge — dark bold text on the edge color,
+  /// readable at a glance ("200 OK", "401 Unauthorized", "else").
   void _drawLabel(Canvas canvas, Offset at, String label, Color color) {
     final tp = TextPainter(
       text: TextSpan(
         text: label,
         style: TextStyle(
-          color: color,
-          fontSize: 9.5,
-          fontWeight: FontWeight.w700,
+          color: t.bg,
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
           fontFamily: 'monospace',
         ),
       ),
@@ -756,17 +967,10 @@ class _EdgePainter extends CustomPainter {
     )..layout();
     final rect = RRect.fromRectAndRadius(
       Rect.fromCenter(
-          center: at, width: tp.width + 10, height: tp.height + 6),
-      const Radius.circular(5),
+          center: at, width: tp.width + 14, height: tp.height + 8),
+      const Radius.circular(99),
     );
-    canvas.drawRRect(rect, Paint()..color = t.panel);
-    canvas.drawRRect(
-      rect,
-      Paint()
-        ..color = color.withAlpha(110)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1,
-    );
+    canvas.drawRRect(rect, Paint()..color = color);
     tp.paint(canvas, Offset(at.dx - tp.width / 2, at.dy - tp.height / 2));
   }
 
