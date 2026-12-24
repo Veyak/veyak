@@ -108,10 +108,10 @@ fn import_yaak_list(list: Vec<YaakResourceItem>) -> AppResult<ImportData> {
     for item in list {
         match item.model.as_deref() {
             Some("workspace") => {
-                if let Some(name) = item.name {
-                    if !name.trim().is_empty() {
-                        collection_name = name;
-                    }
+                if let Some(name) = item.name
+                    && !name.trim().is_empty()
+                {
+                    collection_name = name;
                 }
             }
             Some("folder") => {

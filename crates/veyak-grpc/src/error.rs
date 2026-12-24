@@ -35,7 +35,7 @@ pub enum Error {
     Reflection(String),
 
     #[error("{0}")]
-    GenericError(String),
+    Generic(String),
 }
 
 impl Error {
@@ -44,7 +44,7 @@ impl Error {
     }
 
     pub fn generic<T: Into<String>>(msg: T) -> Self {
-        Self::GenericError(msg.into())
+        Self::Generic(msg.into())
     }
 }
 

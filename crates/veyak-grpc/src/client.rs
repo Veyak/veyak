@@ -1,5 +1,5 @@
 use crate::codec::DynamicCodec;
-use crate::error::Error::GenericError;
+use crate::error::Error::Generic;
 use crate::error::{Error, Result};
 use crate::transport::get_transport;
 use async_recursion::async_recursion;
@@ -100,7 +100,7 @@ impl AutoReflectionClient {
         let resp = self.client_v1.server_reflection_info(request).await;
         match resp {
             Ok(r) => Ok(r),
-            Err(e) => match e.code().clone() {
+            Err(e) => match e.code() {
                 tonic::Code::Unimplemented => {
                     // If v1 fails, change to v1alpha and try again
                     self.use_v1alpha = true;
@@ -110,17 +110,17 @@ impl AutoReflectionClient {
             },
         }
         .map_err(|e| match e.code() {
-            tonic::Code::Unavailable => GenericError("Failed to connect to endpoint".to_string()),
-            tonic::Code::Unauthenticated => GenericError("Authentication failed".to_string()),
-            tonic::Code::DeadlineExceeded => GenericError("Deadline exceeded".to_string()),
-            _ => GenericError(e.to_string()),
+            tonic::Code::Unavailable => Generic("Failed to connect to endpoint".to_string()),
+            tonic::Code::Unauthenticated => Generic("Authentication failed".to_string()),
+            tonic::Code::DeadlineExceeded => Generic("Deadline exceeded".to_string()),
+            _ => Generic(e.to_string()),
         })?
         .into_inner()
         .next()
         .await
-        .ok_or(GenericError("Missing reflection message".to_string()))??
+        .ok_or(Generic("Missing reflection message".to_string()))??
         .message_response
-        .ok_or(GenericError("No reflection response".to_string()))
+        .ok_or(Generic("No reflection response".to_string()))
     }
 }
 
@@ -141,7 +141,7 @@ pub(crate) fn decorate_req<T>(
 fn to_v1alpha_request(request: ServerReflectionRequest) -> v1alpha::ServerReflectionRequest {
     v1alpha::ServerReflectionRequest {
         host: request.host,
-        message_request: request.message_request.map(|m| to_v1alpha_msg_request(m)),
+        message_request: request.message_request.map(to_v1alpha_msg_request),
     }
 }
 

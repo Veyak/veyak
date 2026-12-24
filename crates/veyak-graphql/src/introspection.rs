@@ -183,18 +183,14 @@ pub fn parse_introspection(json: serde_json::Value) -> AppResult<GraphQlSchema> 
         let fields = t
             .get("fields")
             .and_then(|v| v.as_array())
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(|f| parse_field(f))
-                    .collect::<Vec<_>>()
-            })
+            .map(|arr| arr.iter().filter_map(parse_field).collect::<Vec<_>>())
             .unwrap_or_default();
 
         // Parse inputFields (for INPUT_OBJECT)
         let input_fields = t
             .get("inputFields")
             .and_then(|v| v.as_array())
-            .map(|arr| arr.iter().filter_map(|f| parse_arg(f)).collect::<Vec<_>>())
+            .map(|arr| arr.iter().filter_map(parse_arg).collect::<Vec<_>>())
             .unwrap_or_default();
 
         // Parse enum values
@@ -311,7 +307,7 @@ fn parse_field(v: &serde_json::Value) -> Option<GraphQlField> {
     let args = v
         .get("args")
         .and_then(|a| a.as_array())
-        .map(|arr| arr.iter().filter_map(|a| parse_arg(a)).collect::<Vec<_>>())
+        .map(|arr| arr.iter().filter_map(parse_arg).collect::<Vec<_>>())
         .unwrap_or_default();
 
     Some(GraphQlField {

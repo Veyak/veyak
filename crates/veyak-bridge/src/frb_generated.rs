@@ -41,7 +41,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1609370687;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1149784830;
 
 // Section: executor
 
@@ -4862,6 +4862,39 @@ fn wire__crate__api__commands__is_authenticated_impl(
         },
     )
 }
+fn wire__veyak_models__is_secret_variable_name_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "is_secret_variable_name",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_name = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(veyak_models::is_secret_variable_name(&api_name))?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__commands__list_collections_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -6777,6 +6810,7 @@ const _: fn() = || {
         let _: Option<String> = AppSettings.proxy_url;
         let _: veyak_models::FontSettings = AppSettings.font;
         let _: veyak_models::McpSettings = AppSettings.mcp;
+        let _: u32 = AppSettings.workflow_run_retention;
     }
     {
         let AuthConfig = None::<veyak_models::AuthConfig>.unwrap();
@@ -6853,6 +6887,7 @@ const _: fn() = || {
         let ExtractedValue = None::<veyak_models::ExtractedValue>.unwrap();
         let _: String = ExtractedValue.name;
         let _: String = ExtractedValue.value;
+        let _: bool = ExtractedValue.secret;
     }
     {
         let Folder = None::<veyak_models::Folder>.unwrap();
@@ -7043,6 +7078,7 @@ const _: fn() = || {
         let StepExtraction = None::<veyak_models::StepExtraction>.unwrap();
         let _: String = StepExtraction.from;
         let _: String = StepExtraction.to;
+        let _: bool = StepExtraction.secret;
     }
     {
         let StepRunResult = None::<veyak_models::StepRunResult>.unwrap();
@@ -7460,6 +7496,7 @@ impl SseDecode for veyak_models::AppSettings {
         let mut var_proxyUrl = <Option<String>>::sse_decode(deserializer);
         let mut var_font = <veyak_models::FontSettings>::sse_decode(deserializer);
         let mut var_mcp = <veyak_models::McpSettings>::sse_decode(deserializer);
+        let mut var_workflowRunRetention = <u32>::sse_decode(deserializer);
         return veyak_models::AppSettings {
             follow_redirects: var_followRedirects,
             max_redirects: var_maxRedirects,
@@ -7469,6 +7506,7 @@ impl SseDecode for veyak_models::AppSettings {
             proxy_url: var_proxyUrl,
             font: var_font,
             mcp: var_mcp,
+            workflow_run_retention: var_workflowRunRetention,
         };
     }
 }
@@ -7709,9 +7747,11 @@ impl SseDecode for veyak_models::ExtractedValue {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_name = <String>::sse_decode(deserializer);
         let mut var_value = <String>::sse_decode(deserializer);
+        let mut var_secret = <bool>::sse_decode(deserializer);
         return veyak_models::ExtractedValue {
             name: var_name,
             value: var_value,
+            secret: var_secret,
         };
     }
 }
@@ -8990,9 +9030,11 @@ impl SseDecode for veyak_models::StepExtraction {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_from = <String>::sse_decode(deserializer);
         let mut var_to = <String>::sse_decode(deserializer);
+        let mut var_secret = <bool>::sse_decode(deserializer);
         return veyak_models::StepExtraction {
             from: var_from,
             to: var_to,
+            secret: var_secret,
         };
     }
 }
@@ -9499,98 +9541,99 @@ fn pde_ffi_dispatcher_primary_impl(
         114 => wire__veyak_models__import_summary_default_impl(port, ptr, rust_vec_len, data_len),
         115 => wire__crate__api__commands__install_theme_impl(port, ptr, rust_vec_len, data_len),
         116 => wire__crate__api__commands__is_authenticated_impl(port, ptr, rust_vec_len, data_len),
-        117 => wire__crate__api__commands__list_collections_impl(port, ptr, rust_vec_len, data_len),
-        118 => {
+        117 => wire__veyak_models__is_secret_variable_name_impl(port, ptr, rust_vec_len, data_len),
+        118 => wire__crate__api__commands__list_collections_impl(port, ptr, rust_vec_len, data_len),
+        119 => {
             wire__crate__api__commands__list_environments_impl(port, ptr, rust_vec_len, data_len)
         }
-        119 => wire__crate__api__commands__list_history_impl(port, ptr, rust_vec_len, data_len),
-        120 => {
+        120 => wire__crate__api__commands__list_history_impl(port, ptr, rust_vec_len, data_len),
+        121 => {
             wire__crate__api__commands__list_request_history_impl(port, ptr, rust_vec_len, data_len)
         }
-        121 => wire__crate__api__commands__list_themes_impl(port, ptr, rust_vec_len, data_len),
-        122 => wire__crate__api__commands__list_variables_impl(port, ptr, rust_vec_len, data_len),
-        123 => {
+        122 => wire__crate__api__commands__list_themes_impl(port, ptr, rust_vec_len, data_len),
+        123 => wire__crate__api__commands__list_variables_impl(port, ptr, rust_vec_len, data_len),
+        124 => {
             wire__crate__api__workflows__list_workflow_runs_impl(port, ptr, rust_vec_len, data_len)
         }
-        124 => wire__crate__api__workflows__list_workflows_impl(port, ptr, rust_vec_len, data_len),
-        125 => wire__crate__api__commands__list_workspaces_impl(port, ptr, rust_vec_len, data_len),
-        126 => wire__veyak_models__mcp_settings_default_impl(port, ptr, rust_vec_len, data_len),
-        127 => wire__crate__api__commands__move_item_impl(port, ptr, rust_vec_len, data_len),
-        128 => wire__crate__api__oauth__oauth_cancel_server_impl(port, ptr, rust_vec_len, data_len),
-        129 => wire__crate__api__oauth__oauth_start_server_impl(port, ptr, rust_vec_len, data_len),
-        130 => {
+        125 => wire__crate__api__workflows__list_workflows_impl(port, ptr, rust_vec_len, data_len),
+        126 => wire__crate__api__commands__list_workspaces_impl(port, ptr, rust_vec_len, data_len),
+        127 => wire__veyak_models__mcp_settings_default_impl(port, ptr, rust_vec_len, data_len),
+        128 => wire__crate__api__commands__move_item_impl(port, ptr, rust_vec_len, data_len),
+        129 => wire__crate__api__oauth__oauth_cancel_server_impl(port, ptr, rust_vec_len, data_len),
+        130 => wire__crate__api__oauth__oauth_start_server_impl(port, ptr, rust_vec_len, data_len),
+        131 => {
             wire__crate__api__oauth__oauth_wait_redirect_uri_impl(port, ptr, rust_vec_len, data_len)
         }
-        131 => {
+        132 => {
             wire__crate__api__deep_link__parse_theme_link_impl(port, ptr, rust_vec_len, data_len)
         }
-        132 => {
+        133 => {
             wire__crate__api__commands__rename_collection_impl(port, ptr, rust_vec_len, data_len)
         }
-        133 => {
+        134 => {
             wire__crate__api__commands__rename_environment_impl(port, ptr, rust_vec_len, data_len)
         }
-        134 => wire__crate__api__commands__rename_folder_impl(port, ptr, rust_vec_len, data_len),
-        135 => wire__crate__api__commands__rename_request_impl(port, ptr, rust_vec_len, data_len),
-        136 => wire__crate__api__commands__rename_workspace_impl(port, ptr, rust_vec_len, data_len),
-        137 => {
+        135 => wire__crate__api__commands__rename_folder_impl(port, ptr, rust_vec_len, data_len),
+        136 => wire__crate__api__commands__rename_request_impl(port, ptr, rust_vec_len, data_len),
+        137 => wire__crate__api__commands__rename_workspace_impl(port, ptr, rust_vec_len, data_len),
+        138 => {
             wire__crate__api__commands__replace_variables_impl(port, ptr, rust_vec_len, data_len)
         }
-        138 => wire__veyak_models__request_body_default_impl(port, ptr, rust_vec_len, data_len),
-        139 => wire__veyak_models__request_item_sort_order_impl(port, ptr, rust_vec_len, data_len),
-        140 => wire__crate__api__workflows__run_workflow_impl(port, ptr, rust_vec_len, data_len),
-        141 => wire__crate__api__commands__save_request_impl(port, ptr, rust_vec_len, data_len),
-        142 => wire__crate__api__commands__save_theme_impl(port, ptr, rust_vec_len, data_len),
-        143 => wire__crate__api__workflows__save_workflow_impl(port, ptr, rust_vec_len, data_len),
-        144 => wire__veyak_models__script_language_default_impl(port, ptr, rust_vec_len, data_len),
-        145 => wire__crate__api__commands__send_request_impl(port, ptr, rust_vec_len, data_len),
-        146 => {
+        139 => wire__veyak_models__request_body_default_impl(port, ptr, rust_vec_len, data_len),
+        140 => wire__veyak_models__request_item_sort_order_impl(port, ptr, rust_vec_len, data_len),
+        141 => wire__crate__api__workflows__run_workflow_impl(port, ptr, rust_vec_len, data_len),
+        142 => wire__crate__api__commands__save_request_impl(port, ptr, rust_vec_len, data_len),
+        143 => wire__crate__api__commands__save_theme_impl(port, ptr, rust_vec_len, data_len),
+        144 => wire__crate__api__workflows__save_workflow_impl(port, ptr, rust_vec_len, data_len),
+        145 => wire__veyak_models__script_language_default_impl(port, ptr, rust_vec_len, data_len),
+        146 => wire__crate__api__commands__send_request_impl(port, ptr, rust_vec_len, data_len),
+        147 => {
             wire__crate__api__dto_commands__send_request_dto_impl(port, ptr, rust_vec_len, data_len)
         }
-        147 => wire__crate__api__commands__set_active_collection_impl(
+        148 => wire__crate__api__commands__set_active_collection_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        148 => wire__crate__api__commands__set_active_environment_impl(
+        149 => wire__crate__api__commands__set_active_environment_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        149 => wire__crate__api__commands__set_active_theme_impl(port, ptr, rust_vec_len, data_len),
-        150 => {
+        150 => wire__crate__api__commands__set_active_theme_impl(port, ptr, rust_vec_len, data_len),
+        151 => {
             wire__crate__api__commands__set_active_workspace_impl(port, ptr, rust_vec_len, data_len)
         }
-        151 => wire__crate__api__commands__set_env_variable_impl(port, ptr, rust_vec_len, data_len),
-        152 => wire__crate__api__events__subscribe_events_impl(port, ptr, rust_vec_len, data_len),
-        153 => wire__veyak_models__theme_default_impl(port, ptr, rust_vec_len, data_len),
-        154 => wire__veyak_models__theme_syntax_default_impl(port, ptr, rust_vec_len, data_len),
-        155 => wire__veyak_models__theme_tokens_default_impl(port, ptr, rust_vec_len, data_len),
-        156 => wire__veyak_models__theme_ui_default_impl(port, ptr, rust_vec_len, data_len),
-        157 => wire__veyak_models__theme_variant_default_impl(port, ptr, rust_vec_len, data_len),
-        158 => wire__crate__api__commands__update_settings_impl(port, ptr, rust_vec_len, data_len),
-        159 => wire__veyak_models__user_default_impl(port, ptr, rust_vec_len, data_len),
-        160 => {
+        152 => wire__crate__api__commands__set_env_variable_impl(port, ptr, rust_vec_len, data_len),
+        153 => wire__crate__api__events__subscribe_events_impl(port, ptr, rust_vec_len, data_len),
+        154 => wire__veyak_models__theme_default_impl(port, ptr, rust_vec_len, data_len),
+        155 => wire__veyak_models__theme_syntax_default_impl(port, ptr, rust_vec_len, data_len),
+        156 => wire__veyak_models__theme_tokens_default_impl(port, ptr, rust_vec_len, data_len),
+        157 => wire__veyak_models__theme_ui_default_impl(port, ptr, rust_vec_len, data_len),
+        158 => wire__veyak_models__theme_variant_default_impl(port, ptr, rust_vec_len, data_len),
+        159 => wire__crate__api__commands__update_settings_impl(port, ptr, rust_vec_len, data_len),
+        160 => wire__veyak_models__user_default_impl(port, ptr, rust_vec_len, data_len),
+        161 => {
             wire__crate__api__commands__ws_add_saved_message_impl(port, ptr, rust_vec_len, data_len)
         }
-        161 => wire__crate__api__commands__ws_connect_impl(port, ptr, rust_vec_len, data_len),
-        162 => wire__crate__api__commands__ws_delete_saved_message_impl(
+        162 => wire__crate__api__commands__ws_connect_impl(port, ptr, rust_vec_len, data_len),
+        163 => wire__crate__api__commands__ws_delete_saved_message_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        163 => wire__crate__api__commands__ws_disconnect_impl(port, ptr, rust_vec_len, data_len),
-        164 => wire__crate__api__commands__ws_list_saved_messages_impl(
+        164 => wire__crate__api__commands__ws_disconnect_impl(port, ptr, rust_vec_len, data_len),
+        165 => wire__crate__api__commands__ws_list_saved_messages_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        165 => wire__crate__api__commands__ws_send_impl(port, ptr, rust_vec_len, data_len),
-        166 => wire__crate__api__commands__ws_update_saved_message_impl(
+        166 => wire__crate__api__commands__ws_send_impl(port, ptr, rust_vec_len, data_len),
+        167 => wire__crate__api__commands__ws_update_saved_message_impl(
             port,
             ptr,
             rust_vec_len,
@@ -10085,6 +10128,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::AppSettings> {
             self.0.proxy_url.into_into_dart().into_dart(),
             self.0.font.into_into_dart().into_dart(),
             self.0.mcp.into_into_dart().into_dart(),
+            self.0.workflow_run_retention.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -10441,6 +10485,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::ExtractedValue> 
         [
             self.0.name.into_into_dart().into_dart(),
             self.0.value.into_into_dart().into_dart(),
+            self.0.secret.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -11224,6 +11269,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::StepExtraction> 
         [
             self.0.from.into_into_dart().into_dart(),
             self.0.to.into_into_dart().into_dart(),
+            self.0.secret.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -11852,6 +11898,7 @@ impl SseEncode for veyak_models::AppSettings {
         <Option<String>>::sse_encode(self.proxy_url, serializer);
         <veyak_models::FontSettings>::sse_encode(self.font, serializer);
         <veyak_models::McpSettings>::sse_encode(self.mcp, serializer);
+        <u32>::sse_encode(self.workflow_run_retention, serializer);
     }
 }
 
@@ -12041,6 +12088,7 @@ impl SseEncode for veyak_models::ExtractedValue {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.name, serializer);
         <String>::sse_encode(self.value, serializer);
+        <bool>::sse_encode(self.secret, serializer);
     }
 }
 
@@ -13078,6 +13126,7 @@ impl SseEncode for veyak_models::StepExtraction {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.from, serializer);
         <String>::sse_encode(self.to, serializer);
+        <bool>::sse_encode(self.secret, serializer);
     }
 }
 

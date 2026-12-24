@@ -147,6 +147,7 @@ class SettingsStore extends ChangeNotifier {
       timeoutMs: cur.timeoutMs,
       userAgent: cur.userAgent,
       proxyUrl: cur.proxyUrl,
+      workflowRunRetention: cur.workflowRunRetention,
       font: nextFont,
       mcp: cur.mcp,
     );

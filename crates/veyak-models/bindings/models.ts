@@ -32,7 +32,11 @@ export type AppSettings = { followRedirects: boolean, maxRedirects: number,
  * certificates" toggle) rather than mirroring reqwest's "danger_*"
  * naming directly.
  */
-verifySslCertificates: boolean, timeoutMs: bigint, userAgent: string, proxyUrl: string | null, font: FontSettings, mcp: McpSettings, };
+verifySslCertificates: boolean, timeoutMs: bigint, userAgent: string, proxyUrl: string | null, font: FontSettings, mcp: McpSettings, 
+/**
+ * How many runs to keep per workflow; older runs are pruned.
+ */
+workflowRunRetention: number, };
 
 export type AuthConfig = { type: AuthType, basic: BasicAuth | null, bearer: BearerAuth | null, apiKey: ApiKeyAuth | null, };
 
@@ -72,6 +76,14 @@ export type EnvironmentVariable = { id: string, environmentid: string, key: stri
 export type EnvironmentWithVariables = { environment: Environment, variables: Array<EnvironmentVariable>, };
 
 export type ExportFormat = "postman" | "insomnia" | "yaak" | "veyak";
+
+export type ExtractedValue = { name: string, value: string, 
+/**
+ * Set by the engine when the extraction rule was marked secret or the
+ * name matches [`is_secret_variable_name`]. Persisted runs mask the
+ * value as `***`.
+ */
+secret: boolean, };
 
 export type Folder = { id: string, collectionId: string, parentFolderId: string | null, name: string, sortOrder: bigint, };
 
@@ -261,6 +273,53 @@ export type ScriptLanguage = "javascript" | "python" | "go" | "rust";
 
 export type ScriptTestResult = { name: string, passed: boolean, error: string | null, };
 
+/**
+ * A status-code rule: when the step's response status matches `status`,
+ * take `action`. `status: 0` matches any status (catch-all).
+ */
+export type StatusRule = { status: number, action: StepAction, };
+
+/**
+ * What to do after a step's response matches a status rule.
+ */
+export type StepAction = "continue" | { "goto": { step_id: string, } } | "stop" | "fail";
+
+/**
+ * Maps a response value to a workflow variable.
+ */
+export type StepExtraction = { 
+/**
+ * Source path: `body.token`, `body.data.id`, `header.Authorization`, …
+ */
+from: string, 
+/**
+ * Workflow variable name, usable as `{{name}}` in later steps.
+ */
+to: string, 
+/**
+ * Mark the extracted value as a secret: it is masked (`***`) in
+ * persisted runs and API output. Names matching the built-in secret
+ * pattern are always masked regardless of this flag.
+ */
+secret: boolean, };
+
+/**
+ * The recorded outcome of one step within a workflow run.
+ */
+export type StepRunResult = { stepId: string, stepName: string, 
+/**
+ * HTTP status code of the step's response, when it executed.
+ */
+status?: number, timeMs: bigint, 
+/**
+ * Variables extracted by this step: (name, value).
+ */
+extracted: Array<ExtractedValue>, 
+/**
+ * The branch taken: "continue", "goto:<stepId>", "stop", "fail".
+ */
+actionTaken: string, error?: string, };
+
 export type Theme = { $schema: string, id: string, name: string, version: string, description: string, author: string, repository: string, license: string, tags: Array<string>, variant: ThemeVariant, isBuiltin: boolean, tokens: ThemeTokens, };
 
 export type ThemeSyntax = { comment: string, property: string, string: string, number: string, null: string, function: string, variable: string, attribute: string, className: string, boolean: string, keyword: string, punctuation: string, operator: string, };
@@ -286,6 +345,52 @@ export type UploadedFile = { id: string, name: string, sizeBytes: bigint,
 path: string, };
 
 export type User = { sub: string, name?: string, email?: string, picture?: string, updatedAt?: string, };
+
+/**
+ * A workflow: an ordered chain of request steps with status-code-driven
+ * branching and variable extraction between steps.
+ *
+ * Example: login → create pool → create volume → assign volume to user,
+ * where each step extracts values (token, pool id, volume id) from its
+ * response for later steps to use via `{{variable}}` interpolation.
+ */
+export type Workflow = { id: string, workspaceId: string, name: string, description: string, steps: Array<WorkflowStep>, 
+/**
+ * Manual node positions from the graph editor. Steps without an entry
+ * use the automatic layered layout.
+ */
+layout: Array<WorkflowNodePos>, createdAt: string, updatedAt: string, };
+
+/**
+ * A node's canvas position in the workflow graph editor.
+ */
+export type WorkflowNodePos = { stepId: string, x: number, y: number, };
+
+/**
+ * A recorded workflow execution.
+ */
+export type WorkflowRun = { id: string, workflowId: string, status: WorkflowRunStatus, steps: Array<StepRunResult>, startedAt: string, finishedAt?: string, };
+
+export type WorkflowRunStatus = "running" | "success" | "failed";
+
+/**
+ * One step in a workflow: execute a saved request, extract variables from
+ * its response, then branch on the HTTP status code.
+ */
+export type WorkflowStep = { id: string, name: string, 
+/**
+ * The saved request to execute for this step.
+ */
+requestId: string, 
+/**
+ * Values to extract from the response into workflow variables.
+ */
+extract: Array<StepExtraction>, 
+/**
+ * Status rules evaluated in order; first match wins. When no rule
+ * matches, the default action is `Continue`.
+ */
+onStatus: Array<StatusRule>, };
 
 export type Workspace = { id: string, name: string, createdAt: string, updatedAt: string, };
 

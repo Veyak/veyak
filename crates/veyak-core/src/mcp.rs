@@ -211,6 +211,9 @@ impl ServerHandler for VeyakMcp {
         std::future::ready(Ok(list_tools_result()))
     }
 
+    // rmcp's ServerHandler trait declares these as `impl Future` methods;
+    // the async-fn-in-impl form clippy suggests doesn't match the trait.
+    #[allow(clippy::manual_async_fn)]
     fn call_tool(
         &self,
         request: CallToolRequestParams,
@@ -251,6 +254,7 @@ impl ServerHandler for VeyakMcp {
         .with_cache_scope(CacheScope::Private)))
     }
 
+    #[allow(clippy::manual_async_fn)]
     fn read_resource(
         &self,
         request: ReadResourceRequestParams,
@@ -1427,6 +1431,8 @@ async fn resolve_workflow(
     state: &CoreState,
     workflow_id: &str,
 ) -> Result<(String, veyak_models::Workflow), String> {
+    // Reject traversal/invalid ids before touching the filesystem.
+    veyak_db::validate_id(workflow_id).map_err(|e| e.to_string())?;
     let workspaces = workspaces::list_workspaces(state)
         .await
         .map_err(|e| e.to_string())?;
@@ -1577,5 +1583,58 @@ mod tests {
             .await
             .expect("active state");
         assert!(out.contains("activeWorkspaceId"));
+    }
+
+    #[tokio::test]
+    async fn save_workflow_rejects_traversal_ids() {
+        let state = test_state();
+        for bad in ["../../x", "a/b", "a\\b", "..", "a\0b"] {
+            let err = dispatch_tool(
+                &state,
+                "save_workflow",
+                json!({
+                    "workflow": {
+                        "id": bad,
+                        "workspaceId": "default-workspace",
+                        "name": "evil",
+                        "steps": [],
+                        "createdAt": "2026-01-01T00:00:00Z",
+                        "updatedAt": "2026-01-01T00:00:00Z"
+                    }
+                }),
+            )
+            .await
+            .unwrap_err();
+            assert!(err.contains("invalid id"), "{bad:?}: {err}");
+        }
+        // Traversal in the workspace id is rejected too.
+        let err = dispatch_tool(
+            &state,
+            "save_workflow",
+            json!({
+                "workflow": {
+                    "id": "wf1",
+                    "workspaceId": "../..",
+                    "name": "evil",
+                    "steps": [],
+                    "createdAt": "2026-01-01T00:00:00Z",
+                    "updatedAt": "2026-01-01T00:00:00Z"
+                }
+            }),
+        )
+        .await
+        .unwrap_err();
+        assert!(err.contains("invalid id"), "{err}");
+        // And run/delete with traversal ids fail before touching disk.
+        for tool in ["run_workflow", "delete_workflow", "list_workflow_runs"] {
+            let err = dispatch_tool(
+                &state,
+                tool,
+                json!({"workspace_id": "default-workspace", "workflow_id": "../x"}),
+            )
+            .await
+            .unwrap_err();
+            assert!(err.contains("invalid id"), "{tool}: {err}");
+        }
     }
 }

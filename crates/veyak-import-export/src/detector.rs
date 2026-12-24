@@ -10,17 +10,17 @@ pub fn detect_format(content: &str) -> ImportFormat {
     }
 
     // First attempt JSON parsing
-    if let Ok(json) = serde_json::from_str::<Value>(trimmed) {
-        if let Some(format) = detect_from_json(&json) {
-            return format;
-        }
+    if let Ok(json) = serde_json::from_str::<Value>(trimmed)
+        && let Some(format) = detect_from_json(&json)
+    {
+        return format;
     }
 
     // If JSON parsing fails, try YAML (Insomnia and Veyak support YAML exports)
-    if let Ok(yaml) = serde_yaml::from_str::<serde_yaml::Value>(trimmed) {
-        if let Some(format) = detect_from_yaml(&yaml) {
-            return format;
-        }
+    if let Ok(yaml) = serde_yaml::from_str::<serde_yaml::Value>(trimmed)
+        && let Some(format) = detect_from_yaml(&yaml)
+    {
+        return format;
     }
 
     ImportFormat::Auto
@@ -36,14 +36,13 @@ fn detect_from_json(json: &Value) -> Option<ImportFormat> {
     if json.get("yaakSchema").is_some() || json.get("YaakSchema").is_some() {
         return Some(ImportFormat::Yaak);
     }
-    if let Some(res) = json.get("resources") {
-        if res.is_object()
-            && (res.get("httpRequests").is_some()
-                || res.get("workspaces").is_some()
-                || res.get("grpcRequests").is_some())
-        {
-            return Some(ImportFormat::Yaak);
-        }
+    if let Some(res) = json.get("resources")
+        && res.is_object()
+        && (res.get("httpRequests").is_some()
+            || res.get("workspaces").is_some()
+            || res.get("grpcRequests").is_some())
+    {
+        return Some(ImportFormat::Yaak);
     }
 
     // 3. Check Insomnia export (v4 and v5)
@@ -52,20 +51,20 @@ fn detect_from_json(json: &Value) -> Option<ImportFormat> {
     {
         return Some(ImportFormat::Insomnia);
     }
-    if let Some(res) = json.get("resources").and_then(|r| r.as_array()) {
-        if res.iter().any(|item| {
+    if let Some(res) = json.get("resources").and_then(|r| r.as_array())
+        && res.iter().any(|item| {
             item.get("_type")
                 .and_then(|t| t.as_str())
                 .map(|t| t == "workspace" || t == "request" || t == "request_group")
                 .unwrap_or(false)
-        }) {
-            return Some(ImportFormat::Insomnia);
-        }
+        })
+    {
+        return Some(ImportFormat::Insomnia);
     }
-    if let Some(t) = json.get("type").and_then(|v| v.as_str()) {
-        if is_insomnia_v5_type_str(t) {
-            return Some(ImportFormat::Insomnia);
-        }
+    if let Some(t) = json.get("type").and_then(|v| v.as_str())
+        && is_insomnia_v5_type_str(t)
+    {
+        return Some(ImportFormat::Insomnia);
     }
     if json.get("schema_version").is_some()
         && (json.get("collection").is_some()
@@ -79,28 +78,26 @@ fn detect_from_json(json: &Value) -> Option<ImportFormat> {
     if json.get("_postman_variable_scope").is_some() {
         return Some(ImportFormat::PostmanEnvironment);
     }
-    if let Some(values) = json.get("values").and_then(|v| v.as_array()) {
-        if json.get("name").is_some()
-            && values
-                .iter()
-                .any(|v| v.get("key").is_some() && v.get("value").is_some())
-        {
-            return Some(ImportFormat::PostmanEnvironment);
-        }
+    if let Some(values) = json.get("values").and_then(|v| v.as_array())
+        && json.get("name").is_some()
+        && values
+            .iter()
+            .any(|v| v.get("key").is_some() && v.get("value").is_some())
+    {
+        return Some(ImportFormat::PostmanEnvironment);
     }
 
     // 5. Check Postman Collection
-    if let Some(info) = json.get("info") {
-        if info.get("_postman_id").is_some()
+    if let Some(info) = json.get("info")
+        && (info.get("_postman_id").is_some()
             || info
                 .get("schema")
                 .and_then(|s| s.as_str())
                 .map(|s| s.contains("postman.com") || s.contains("collection.json"))
                 .unwrap_or(false)
-            || (info.get("name").is_some() && json.get("item").is_some())
-        {
-            return Some(ImportFormat::Postman);
-        }
+            || (info.get("name").is_some() && json.get("item").is_some()))
+    {
+        return Some(ImportFormat::Postman);
     }
     if json.get("item").and_then(|i| i.as_array()).is_some() && json.get("info").is_some() {
         return Some(ImportFormat::Postman);
@@ -115,21 +112,21 @@ fn detect_from_yaml(yaml: &serde_yaml::Value) -> Option<ImportFormat> {
     {
         return Some(ImportFormat::Insomnia);
     }
-    if let Some(res) = yaml.get("resources").and_then(|r| r.as_sequence()) {
-        if res.iter().any(|item| {
+    if let Some(res) = yaml.get("resources").and_then(|r| r.as_sequence())
+        && res.iter().any(|item| {
             item.get("_type")
                 .and_then(|t| t.as_str())
                 .map(|t| t == "workspace" || t == "request" || t == "request_group")
                 .unwrap_or(false)
-        }) {
-            return Some(ImportFormat::Insomnia);
-        }
+        })
+    {
+        return Some(ImportFormat::Insomnia);
     }
 
-    if let Some(t) = yaml.get("type").and_then(|v| v.as_str()) {
-        if is_insomnia_v5_type_str(t) {
-            return Some(ImportFormat::Insomnia);
-        }
+    if let Some(t) = yaml.get("type").and_then(|v| v.as_str())
+        && is_insomnia_v5_type_str(t)
+    {
+        return Some(ImportFormat::Insomnia);
     }
     if yaml.get("schema_version").is_some()
         && (yaml.get("collection").is_some()

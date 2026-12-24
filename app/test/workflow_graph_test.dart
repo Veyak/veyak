@@ -59,14 +59,14 @@ void main() {
           id: 's1',
           name: 'Login',
           requestId: 'r_login',
-          extract: [StepExtraction(from: 'body.token', to: 'token')],
+          extract: [StepExtraction(from: 'body.token', to: 'token', secret: true)],
           onStatus: [],
         ),
         WorkflowStep(
           id: 's2',
           name: 'Create pool',
           requestId: 'r_pool',
-          extract: [StepExtraction(from: 'body.id', to: 'pool_id')],
+          extract: [StepExtraction(from: 'body.id', to: 'pool_id', secret: false)],
           onStatus: [
             StatusRule(
               status: 401,
@@ -78,7 +78,7 @@ void main() {
           id: 's3',
           name: 'Create volume',
           requestId: 'r_volume',
-          extract: [StepExtraction(from: 'body.id', to: 'volume_id')],
+          extract: [StepExtraction(from: 'body.id', to: 'volume_id', secret: false)],
           onStatus: [
             StatusRule(status: 200, action: StepAction.continue_()),
             StatusRule(
@@ -116,7 +116,7 @@ void main() {
             stepName: 'Login',
             status: 200,
             timeMs: PlatformInt64Util.from(42),
-            extracted: const [ExtractedValue(name: 'token', value: 'abc')],
+            extracted: const [ExtractedValue(name: 'token', value: 'abc', secret: true)],
             actionTaken: 'continue',
           ),
           StepRunResult(
@@ -124,7 +124,7 @@ void main() {
             stepName: 'Create pool',
             status: 200,
             timeMs: PlatformInt64Util.from(87),
-            extracted: const [ExtractedValue(name: 'pool_id', value: '7')],
+            extracted: const [ExtractedValue(name: 'pool_id', value: '7', secret: false)],
             actionTaken: 'continue',
           ),
         ],

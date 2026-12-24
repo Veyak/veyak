@@ -148,8 +148,7 @@ pub fn replace_variables(
     if let Some(env) = envs.iter_mut().find(|e| e.environment.id == environment_id) {
         env.variables = variables
             .iter()
-            .enumerate()
-            .map(|(_i, v)| {
+            .map(|v| {
                 let mut var = v.clone();
                 if var.id.is_empty() {
                     var.id = new_id();

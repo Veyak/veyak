@@ -1246,7 +1246,7 @@ class _ExtractionEditor extends StatelessWidget {
                 if (to == null || to.trim().isEmpty) return;
                 await update([
                   ...step.extract,
-                  StepExtraction(from: from.trim(), to: to.trim()),
+                  StepExtraction(from: from.trim(), to: to.trim(), secret: false),
                 ]);
               },
             ),
