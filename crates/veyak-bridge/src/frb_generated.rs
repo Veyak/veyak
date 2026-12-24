@@ -7140,8 +7140,15 @@ const _: fn() = || {
         let _: String = Workflow.name;
         let _: String = Workflow.description;
         let _: Vec<veyak_models::WorkflowStep> = Workflow.steps;
+        let _: Vec<veyak_models::WorkflowNodePos> = Workflow.layout;
         let _: String = Workflow.created_at;
         let _: String = Workflow.updated_at;
+    }
+    {
+        let WorkflowNodePos = None::<veyak_models::WorkflowNodePos>.unwrap();
+        let _: String = WorkflowNodePos.step_id;
+        let _: f64 = WorkflowNodePos.x;
+        let _: f64 = WorkflowNodePos.y;
     }
     {
         let WorkflowRun = None::<veyak_models::WorkflowRun>.unwrap();
@@ -7713,6 +7720,13 @@ impl SseDecode for f32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_f32::<NativeEndian>().unwrap()
+    }
+}
+
+impl SseDecode for f64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_f64::<NativeEndian>().unwrap()
     }
 }
 
@@ -8522,6 +8536,18 @@ impl SseDecode for Vec<veyak_models::Workflow> {
     }
 }
 
+impl SseDecode for Vec<veyak_models::WorkflowNodePos> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<veyak_models::WorkflowNodePos>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<veyak_models::WorkflowRun> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -9235,6 +9261,7 @@ impl SseDecode for veyak_models::Workflow {
         let mut var_name = <String>::sse_decode(deserializer);
         let mut var_description = <String>::sse_decode(deserializer);
         let mut var_steps = <Vec<veyak_models::WorkflowStep>>::sse_decode(deserializer);
+        let mut var_layout = <Vec<veyak_models::WorkflowNodePos>>::sse_decode(deserializer);
         let mut var_createdAt = <String>::sse_decode(deserializer);
         let mut var_updatedAt = <String>::sse_decode(deserializer);
         return veyak_models::Workflow {
@@ -9243,8 +9270,23 @@ impl SseDecode for veyak_models::Workflow {
             name: var_name,
             description: var_description,
             steps: var_steps,
+            layout: var_layout,
             created_at: var_createdAt,
             updated_at: var_updatedAt,
+        };
+    }
+}
+
+impl SseDecode for veyak_models::WorkflowNodePos {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_stepId = <String>::sse_decode(deserializer);
+        let mut var_x = <f64>::sse_decode(deserializer);
+        let mut var_y = <f64>::sse_decode(deserializer);
+        return veyak_models::WorkflowNodePos {
+            step_id: var_stepId,
+            x: var_x,
+            y: var_y,
         };
     }
 }
@@ -11445,6 +11487,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::Workflow> {
             self.0.name.into_into_dart().into_dart(),
             self.0.description.into_into_dart().into_dart(),
             self.0.steps.into_into_dart().into_dart(),
+            self.0.layout.into_into_dart().into_dart(),
             self.0.created_at.into_into_dart().into_dart(),
             self.0.updated_at.into_into_dart().into_dart(),
         ]
@@ -11459,6 +11502,28 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<veyak_models::Workflow>>
     for veyak_models::Workflow
 {
     fn into_into_dart(self) -> FrbWrapper<veyak_models::Workflow> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::WorkflowNodePos> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.step_id.into_into_dart().into_dart(),
+            self.0.x.into_into_dart().into_dart(),
+            self.0.y.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<veyak_models::WorkflowNodePos>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<veyak_models::WorkflowNodePos>>
+    for veyak_models::WorkflowNodePos
+{
+    fn into_into_dart(self) -> FrbWrapper<veyak_models::WorkflowNodePos> {
         self.into()
     }
 }
@@ -11983,6 +12048,13 @@ impl SseEncode for f32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_f32::<NativeEndian>(self).unwrap();
+    }
+}
+
+impl SseEncode for f64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_f64::<NativeEndian>(self).unwrap();
     }
 }
 
@@ -12612,6 +12684,16 @@ impl SseEncode for Vec<veyak_models::Workflow> {
     }
 }
 
+impl SseEncode for Vec<veyak_models::WorkflowNodePos> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <veyak_models::WorkflowNodePos>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<veyak_models::WorkflowRun> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -13184,8 +13266,18 @@ impl SseEncode for veyak_models::Workflow {
         <String>::sse_encode(self.name, serializer);
         <String>::sse_encode(self.description, serializer);
         <Vec<veyak_models::WorkflowStep>>::sse_encode(self.steps, serializer);
+        <Vec<veyak_models::WorkflowNodePos>>::sse_encode(self.layout, serializer);
         <String>::sse_encode(self.created_at, serializer);
         <String>::sse_encode(self.updated_at, serializer);
+    }
+}
+
+impl SseEncode for veyak_models::WorkflowNodePos {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.step_id, serializer);
+        <f64>::sse_encode(self.x, serializer);
+        <f64>::sse_encode(self.y, serializer);
     }
 }
 

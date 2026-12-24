@@ -140,6 +140,8 @@ pub use veyak_models::UploadedFile;
 pub use veyak_models::User;
 #[frb(mirror(Workflow))]
 pub use veyak_models::Workflow;
+#[frb(mirror(WorkflowNodePos))]
+pub use veyak_models::WorkflowNodePos;
 #[frb(mirror(WorkflowRun))]
 pub use veyak_models::WorkflowRun;
 #[frb(mirror(WorkflowRunStatus))]

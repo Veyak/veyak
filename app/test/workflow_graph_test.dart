@@ -98,6 +98,7 @@ void main() {
           ],
         ),
       ],
+      layout: [],
       createdAt: '2026-12-24T00:00:00Z',
       updatedAt: '2026-12-24T00:00:00Z',
     );
@@ -154,6 +155,90 @@ void main() {
     expect(find.text('Success'), findsOneWidget);
     expect(find.text('Failed'), findsOneWidget);
     expect(find.text('START'), findsOneWidget);
+  });
+
+  testWidgets('dragging a node moves it and offers layout reset',
+      (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final wsStore = WorkspaceStore()
+      ..activeWorkspaceId = 'w1'
+      ..activeCollectionTree = CollectionTree(
+        collection: Collection(
+          id: 'c1',
+          workspaceId: 'w1',
+          name: 'Infra',
+          sortOrder: PlatformInt64Util.from(0),
+        ),
+        folders: const [],
+        requests: [RequestItem.http(_req('r_login', 'Login', HttpMethod.post))],
+      );
+
+    const workflow = Workflow(
+      id: 'wf1',
+      workspaceId: 'w1',
+      name: 'Two steps',
+      description: '',
+      steps: [
+        WorkflowStep(
+          id: 's1',
+          name: 'Login',
+          requestId: 'r_login',
+          extract: [],
+          onStatus: [],
+        ),
+        WorkflowStep(
+          id: 's2',
+          name: 'Next',
+          requestId: 'r_login',
+          extract: [],
+          onStatus: [],
+        ),
+      ],
+      layout: [],
+      createdAt: '2026-12-24T00:00:00Z',
+      updatedAt: '2026-12-24T00:00:00Z',
+    );
+
+    final wfStore = WorkflowStore()
+      ..workflows = const [workflow]
+      ..active = workflow;
+
+    await tester.pumpWidget(
+      CupertinoApp(
+        theme: StudioTheme.defaultDark.toCupertinoThemeData(),
+        home: MultiProvider(
+          providers: [
+            ChangeNotifierProvider<WorkflowStore>.value(value: wfStore),
+            ChangeNotifierProvider<WorkspaceStore>.value(value: wsStore),
+          ],
+          child: StudioThemeScope(
+            tokens: StudioTheme.defaultDark,
+            child: const Scaffold(body: WorkflowEditor()),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+
+    // No manual positions yet → no reset button.
+    expect(find.text('Reset layout'), findsNothing);
+
+    final node = find.text('Login');
+    final before = tester.getTopLeft(node);
+    await tester.drag(node, const Offset(60, 40));
+    await tester.pump();
+    final after = tester.getTopLeft(node);
+    expect(after.dx, greaterThan(before.dx + 30));
+    expect(after.dy, greaterThan(before.dy + 20));
+
+    // Drag ended → positions persisted (save fails silently without the
+    // Rust bridge in tests) and the reset affordance appears.
+    await tester.pump();
+    expect(find.text('Reset layout'), findsOneWidget);
   });
 }
 

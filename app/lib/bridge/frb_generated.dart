@@ -5012,6 +5012,9 @@ value: dco_decode_String(arr[1]),); }
 @protected double dco_decode_f_32(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return raw as double; }
 
+@protected double dco_decode_f_64(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw as double; }
+
 @protected Folder dco_decode_folder(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 final arr = raw as List<dynamic>;
                 if (arr.length != 5) throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
@@ -5300,6 +5303,9 @@ return (raw as List<dynamic>).map(dco_decode_uploaded_file).toList(); }
 @protected List<Workflow> dco_decode_list_workflow(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return (raw as List<dynamic>).map(dco_decode_workflow).toList(); }
 
+@protected List<WorkflowNodePos> dco_decode_list_workflow_node_pos(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return (raw as List<dynamic>).map(dco_decode_workflow_node_pos).toList(); }
+
 @protected List<WorkflowRun> dco_decode_list_workflow_run(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return (raw as List<dynamic>).map(dco_decode_workflow_run).toList(); }
 
@@ -5567,14 +5573,22 @@ return dcoDecodeU64(raw); }
 
 @protected Workflow dco_decode_workflow(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 final arr = raw as List<dynamic>;
-                if (arr.length != 7) throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+                if (arr.length != 8) throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
                 return Workflow(id: dco_decode_String(arr[0]),
 workspaceId: dco_decode_String(arr[1]),
 name: dco_decode_String(arr[2]),
 description: dco_decode_String(arr[3]),
 steps: dco_decode_list_workflow_step(arr[4]),
-createdAt: dco_decode_String(arr[5]),
-updatedAt: dco_decode_String(arr[6]),); }
+layout: dco_decode_list_workflow_node_pos(arr[5]),
+createdAt: dco_decode_String(arr[6]),
+updatedAt: dco_decode_String(arr[7]),); }
+
+@protected WorkflowNodePos dco_decode_workflow_node_pos(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+                return WorkflowNodePos(stepId: dco_decode_String(arr[0]),
+x: dco_decode_f_64(arr[1]),
+y: dco_decode_f_64(arr[2]),); }
 
 @protected WorkflowRun dco_decode_workflow_run(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 final arr = raw as List<dynamic>;
@@ -5906,6 +5920,9 @@ return ExtractedValue(name: var_name, value: var_value); }
 
 @protected double sse_decode_f_32(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 return deserializer.buffer.getFloat32(); }
+
+@protected double sse_decode_f_64(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return deserializer.buffer.getFloat64(); }
 
 @protected Folder sse_decode_folder(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 var var_id = sse_decode_String(deserializer);
@@ -6312,6 +6329,14 @@ var len_ = sse_decode_i_32(deserializer);
         var len_ = sse_decode_i_32(deserializer);
         var ans_ = <Workflow>[];
         for (var idx_ = 0; idx_ < len_; ++idx_) { ans_.add(sse_decode_workflow(deserializer)); }
+        return ans_;
+         }
+
+@protected List<WorkflowNodePos> sse_decode_list_workflow_node_pos(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+        var len_ = sse_decode_i_32(deserializer);
+        var ans_ = <WorkflowNodePos>[];
+        for (var idx_ = 0; idx_ < len_; ++idx_) { ans_.add(sse_decode_workflow_node_pos(deserializer)); }
         return ans_;
          }
 
@@ -6730,9 +6755,16 @@ var var_workspaceId = sse_decode_String(deserializer);
 var var_name = sse_decode_String(deserializer);
 var var_description = sse_decode_String(deserializer);
 var var_steps = sse_decode_list_workflow_step(deserializer);
+var var_layout = sse_decode_list_workflow_node_pos(deserializer);
 var var_createdAt = sse_decode_String(deserializer);
 var var_updatedAt = sse_decode_String(deserializer);
-return Workflow(id: var_id, workspaceId: var_workspaceId, name: var_name, description: var_description, steps: var_steps, createdAt: var_createdAt, updatedAt: var_updatedAt); }
+return Workflow(id: var_id, workspaceId: var_workspaceId, name: var_name, description: var_description, steps: var_steps, layout: var_layout, createdAt: var_createdAt, updatedAt: var_updatedAt); }
+
+@protected WorkflowNodePos sse_decode_workflow_node_pos(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_stepId = sse_decode_String(deserializer);
+var var_x = sse_decode_f_64(deserializer);
+var var_y = sse_decode_f_64(deserializer);
+return WorkflowNodePos(stepId: var_stepId, x: var_x, y: var_y); }
 
 @protected WorkflowRun sse_decode_workflow_run(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 var var_id = sse_decode_String(deserializer);
@@ -7058,6 +7090,9 @@ sse_encode_String(self.value, serializer);
 @protected void sse_encode_f_32(double self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 serializer.buffer.putFloat32(self); }
 
+@protected void sse_encode_f_64(double self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+serializer.buffer.putFloat64(self); }
+
 @protected void sse_encode_folder(Folder self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_String(self.id, serializer);
 sse_encode_String(self.collectionId, serializer);
@@ -7355,6 +7390,10 @@ sse_encode_i_32(self.length, serializer);
 @protected void sse_encode_list_workflow(List<Workflow> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_i_32(self.length, serializer);
         for (final item in self) { sse_encode_workflow(item, serializer); } }
+
+@protected void sse_encode_list_workflow_node_pos(List<WorkflowNodePos> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.length, serializer);
+        for (final item in self) { sse_encode_workflow_node_pos(item, serializer); } }
 
 @protected void sse_encode_list_workflow_run(List<WorkflowRun> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_i_32(self.length, serializer);
@@ -7724,8 +7763,15 @@ sse_encode_String(self.workspaceId, serializer);
 sse_encode_String(self.name, serializer);
 sse_encode_String(self.description, serializer);
 sse_encode_list_workflow_step(self.steps, serializer);
+sse_encode_list_workflow_node_pos(self.layout, serializer);
 sse_encode_String(self.createdAt, serializer);
 sse_encode_String(self.updatedAt, serializer);
+ }
+
+@protected void sse_encode_workflow_node_pos(WorkflowNodePos self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_String(self.stepId, serializer);
+sse_encode_f_64(self.x, serializer);
+sse_encode_f_64(self.y, serializer);
  }
 
 @protected void sse_encode_workflow_run(WorkflowRun self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs

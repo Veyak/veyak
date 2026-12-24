@@ -50,6 +50,7 @@ class WorkflowStore extends ChangeNotifier {
         name: name,
         description: '',
         steps: const [],
+        layout: const [],
         createdAt: now,
         updatedAt: now,
       ),
