@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../bridge/models.dart';
 import '../state/settings_store.dart';
 import '../state/varta_store.dart';
+import '../state/workflow_store.dart';
 import '../state/workspace_store.dart';
 import '../ui/studio_ui.dart';
 import '../utils/request_helpers.dart';
@@ -25,9 +26,14 @@ class _StudioSidebarState extends State<StudioSidebar> {
     final settings = context.watch<SettingsStore>();
     final ws = context.watch<WorkspaceStore>();
     final varta = context.read<VartaStore>();
+    final workflows = context.watch<WorkflowStore>();
     final tree = ws.activeCollectionTree;
 
     if (!settings.isSidebarOpen) return const SizedBox.shrink();
+
+    if (workflows.sidebarMode == SidebarMode.workflows) {
+      workflows.ensureLoaded(ws.activeWorkspaceId);
+    }
 
     return Row(
       children: [
@@ -41,99 +47,29 @@ class _StudioSidebarState extends State<StudioSidebar> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Header
+              // Mode toggle
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 6, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text('REQUESTS', style: t.sectionLabelStyle),
-                    ),
-                    Builder(
-                      builder: (ctx) => StudioIconButton(
-                        icon: CupertinoIcons.add,
-                        tooltip: 'New…',
-                        onTap: () => showStudioMenu(ctx, [
-                          StudioMenuItem(
-                            label: 'New request',
-                            icon: CupertinoIcons.plus,
-                            iconColor: t.success,
-                            onTap: () async {
-                              final collectionId = ws.activeCollectionId;
-                              if (collectionId == null) return;
-                              final created = await ws.createRequest(
-                                  collectionId,
-                                  null,
-                                  'Untitled request',
-                                  'http');
-                              if (created != null) varta.openRequest(created);
-                            },
-                          ),
-                          StudioMenuItem(
-                            label: 'New folder',
-                            icon: CupertinoIcons.folder_badge_plus,
-                            iconColor: t.success,
-                            onTap: () async {
-                              final collectionId = ws.activeCollectionId;
-                              if (collectionId == null) return;
-                              final name = await showStudioPrompt(
-                                context,
-                                title: 'New folder',
-                                hint: 'Folder name',
-                                confirmLabel: 'Create',
-                              );
-                              if (name != null && name.trim().isNotEmpty) {
-                                await ws.createFolder(
-                                    collectionId, null, name.trim());
-                              }
-                            },
-                          ),
-                        ]),
-                      ),
-                    ),
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                child: StudioSegmented<SidebarMode>(
+                  options: const [
+                    (SidebarMode.requests, 'Requests'),
+                    (SidebarMode.workflows, 'Workflows'),
                   ],
+                  selected: workflows.sidebarMode,
+                  onSelect: workflows.setSidebarMode,
                 ),
               ),
+              // Header
+              if (workflows.sidebarMode == SidebarMode.requests)
+                _buildRequestsHeader(context, t, ws, varta)
+              else
+                _buildWorkflowsHeader(context, t, ws, workflows),
               Container(height: 1, color: t.borderMuted),
-              // Tree
+              // Tree / workflow list
               Expanded(
-                child: tree == null
-                    ? const StudioPlaceholder(
-                        icon: CupertinoIcons.folder,
-                        title: 'No collection selected',
-                        subtitle:
-                            'Pick a collection from the top bar to browse its requests.',
-                      )
-                    : ListView(
-                        padding: const EdgeInsets.all(6),
-                        children: [
-                          for (final node in tree.folders)
-                            _FolderTile(
-                              node: node,
-                              depth: 0,
-                              expandedFolders: _expandedFolders,
-                              onToggleFolder: (id) => setState(() {
-                                if (!_expandedFolders.remove(id)) {
-                                  _expandedFolders.add(id);
-                                }
-                              }),
-                            ),
-                          for (final req in tree.requests)
-                            _RequestTile(request: req, depth: 0),
-                          if (tree.folders.isNotEmpty ||
-                              tree.requests.isNotEmpty)
-                            const _RootDropZone(),
-                          if (tree.folders.isEmpty && tree.requests.isEmpty)
-                            const Padding(
-                              padding: EdgeInsets.all(16),
-                              child: StudioPlaceholder(
-                                icon: CupertinoIcons.doc_text,
-                                title: 'Empty collection',
-                                subtitle: 'Create a request to get started.',
-                              ),
-                            ),
-                        ],
-                      ),
+                child: workflows.sidebarMode == SidebarMode.workflows
+                    ? _buildWorkflowList(context, t, ws, workflows)
+                    : _buildRequestTree(context, t, tree),
               ),
             ],
           ),
@@ -152,6 +88,162 @@ class _StudioSidebarState extends State<StudioSidebar> {
       ],
     );
   }
+  Widget _buildRequestsHeader(
+    BuildContext context,
+    StudioTheme t,
+    WorkspaceStore ws,
+    VartaStore varta,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 6, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text('REQUESTS', style: t.sectionLabelStyle),
+          ),
+          Builder(
+            builder: (ctx) => StudioIconButton(
+              icon: CupertinoIcons.add,
+              tooltip: 'New…',
+              onTap: () => showStudioMenu(ctx, [
+                StudioMenuItem(
+                  label: 'New request',
+                  icon: CupertinoIcons.plus,
+                  iconColor: t.success,
+                  onTap: () async {
+                    final collectionId = ws.activeCollectionId;
+                    if (collectionId == null) return;
+                    final created = await ws.createRequest(
+                        collectionId, null, 'Untitled request', 'http');
+                    if (created != null) varta.openRequest(created);
+                  },
+                ),
+                StudioMenuItem(
+                  label: 'New folder',
+                  icon: CupertinoIcons.folder_badge_plus,
+                  iconColor: t.success,
+                  onTap: () async {
+                    final collectionId = ws.activeCollectionId;
+                    if (collectionId == null) return;
+                    final name = await showStudioPrompt(
+                      context,
+                      title: 'New folder',
+                      hint: 'Folder name',
+                      confirmLabel: 'Create',
+                    );
+                    if (name != null && name.trim().isNotEmpty) {
+                      await ws.createFolder(collectionId, null, name.trim());
+                    }
+                  },
+                ),
+              ]),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWorkflowsHeader(
+    BuildContext context,
+    StudioTheme t,
+    WorkspaceStore ws,
+    WorkflowStore workflows,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 6, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text('WORKFLOWS', style: t.sectionLabelStyle),
+          ),
+          StudioIconButton(
+            icon: CupertinoIcons.add,
+            tooltip: 'New workflow',
+            onTap: () async {
+              final workspaceId = ws.activeWorkspaceId;
+              if (workspaceId == null) return;
+              final name = await showStudioPrompt(
+                context,
+                title: 'New workflow',
+                hint: 'e.g. Provision volume for user',
+                confirmLabel: 'Create',
+              );
+              if (name != null && name.trim().isNotEmpty) {
+                await workflows.create(workspaceId, name.trim());
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRequestTree(
+    BuildContext context,
+    StudioTheme t,
+    CollectionTree? tree,
+  ) {
+    if (tree == null) {
+      return const StudioPlaceholder(
+        icon: CupertinoIcons.folder,
+        title: 'No collection selected',
+        subtitle: 'Pick a collection from the top bar to browse its requests.',
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.all(6),
+      children: [
+        for (final node in tree.folders)
+          _FolderTile(
+            node: node,
+            depth: 0,
+            expandedFolders: _expandedFolders,
+            onToggleFolder: (id) => setState(() {
+              if (!_expandedFolders.remove(id)) {
+                _expandedFolders.add(id);
+              }
+            }),
+          ),
+        for (final req in tree.requests) _RequestTile(request: req, depth: 0),
+        if (tree.folders.isNotEmpty || tree.requests.isNotEmpty)
+          const _RootDropZone(),
+        if (tree.folders.isEmpty && tree.requests.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: StudioPlaceholder(
+              icon: CupertinoIcons.doc_text,
+              title: 'Empty collection',
+              subtitle: 'Create a request to get started.',
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildWorkflowList(
+    BuildContext context,
+    StudioTheme t,
+    WorkspaceStore ws,
+    WorkflowStore workflows,
+  ) {
+    if (workflows.workflows.isEmpty) {
+      return const StudioPlaceholder(
+        icon: CupertinoIcons.arrow_right_arrow_left,
+        title: 'No workflows yet',
+        subtitle:
+            'Chain requests together: login → create pool → create volume → assign.',
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.all(6),
+      children: [
+        for (final w in workflows.workflows)
+          _WorkflowTile(workflow: w, workspaceStore: ws),
+      ],
+    );
+  }
+
 }
 
 /// Payload carried while dragging a request or folder in the tree.
@@ -200,6 +292,133 @@ class _DragFeedback extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+}
+
+/// A workflow row in the sidebar's Workflows mode.
+class _WorkflowTile extends StatefulWidget {
+  final Workflow workflow;
+  final WorkspaceStore workspaceStore;
+  const _WorkflowTile({required this.workflow, required this.workspaceStore});
+
+  @override
+  State<_WorkflowTile> createState() => _WorkflowTileState();
+}
+
+class _WorkflowTileState extends State<_WorkflowTile> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.studio;
+    final workflows = context.watch<WorkflowStore>();
+    final w = widget.workflow;
+    final isActive = workflows.active?.id == w.id;
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onTap: () => workflows.open(w.workspaceId, w.id),
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 1),
+          padding: const EdgeInsets.only(left: 8, top: 5, bottom: 5, right: 4),
+          decoration: BoxDecoration(
+            color: isActive
+                ? t.primary.withAlpha(26)
+                : _hover
+                    ? t.panelRaised
+                    : null,
+            borderRadius: BorderRadius.circular(7),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                CupertinoIcons.arrow_right_arrow_left,
+                size: 13,
+                color: isActive ? t.primary : t.textMuted,
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  w.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: isActive ? t.textPrimary : t.textSecondary,
+                    fontSize: 12,
+                    fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
+              ),
+              if (_hover)
+                Builder(
+                  builder: (ctx) => StudioIconButton(
+                    icon: CupertinoIcons.ellipsis,
+                    size: 22,
+                    onTap: () => showStudioMenu(ctx, [
+                      StudioMenuItem(
+                        label: 'Open',
+                        icon: CupertinoIcons.arrow_up_right_square,
+                        onTap: () => workflows.open(w.workspaceId, w.id),
+                      ),
+                      StudioMenuItem(
+                        label: 'Run',
+                        icon: CupertinoIcons.play_fill,
+                        iconColor: t.success,
+                        onTap: () async {
+                          await workflows.open(w.workspaceId, w.id);
+                          await workflows.run(w.workspaceId, w.id);
+                        },
+                      ),
+                      const StudioMenuItem.divider(),
+                      StudioMenuItem(
+                        label: 'Rename',
+                        icon: CupertinoIcons.pencil,
+                        iconColor: t.secondary,
+                        onTap: () async {
+                          final name = await showStudioPrompt(
+                            context,
+                            title: 'Rename workflow',
+                            initial: w.name,
+                          );
+                          if (name != null && name.trim().isNotEmpty) {
+                            await workflows.save(Workflow(
+                              id: w.id,
+                              workspaceId: w.workspaceId,
+                              name: name.trim(),
+                              description: w.description,
+                              steps: w.steps,
+                              createdAt: w.createdAt,
+                              updatedAt: w.updatedAt,
+                            ));
+                          }
+                        },
+                      ),
+                      StudioMenuItem(
+                        label: 'Delete',
+                        icon: CupertinoIcons.trash,
+                        destructive: true,
+                        onTap: () async {
+                          final ok = await showStudioConfirm(
+                            context,
+                            title: 'Delete workflow',
+                            message: 'Delete "${w.name}"?',
+                          );
+                          if (ok) {
+                            await workflows.delete(w.workspaceId, w.id);
+                          }
+                        },
+                      ),
+                    ]),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

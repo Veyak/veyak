@@ -41,7 +41,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 708313044;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1609370687;
 
 // Section: executor
 
@@ -3323,6 +3323,45 @@ fn wire__crate__api__commands__delete_theme_impl(
         },
     )
 }
+fn wire__crate__api__workflows__delete_workflow_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "delete_workflow",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_workspaceid = <String>::sse_decode(&mut deserializer);
+            let api_workflowid = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, String>(
+                    (move || async move {
+                        let output_ok =
+                            crate::api::workflows::delete_workflow(api_workspaceid, api_workflowid)
+                                .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__commands__delete_workspace_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -4045,6 +4084,45 @@ fn wire__crate__api__commands__get_system_fonts_impl(
                     let output_ok = crate::api::commands::get_system_fonts()?;
                     std::result::Result::Ok(output_ok)
                 })())
+            }
+        },
+    )
+}
+fn wire__crate__api__workflows__get_workflow_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "get_workflow",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_workspaceid = <String>::sse_decode(&mut deserializer);
+            let api_workflowid = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, String>(
+                    (move || async move {
+                        let output_ok =
+                            crate::api::workflows::get_workflow(api_workspaceid, api_workflowid)
+                                .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
             }
         },
     )
@@ -5015,6 +5093,84 @@ fn wire__crate__api__commands__list_variables_impl(
         },
     )
 }
+fn wire__crate__api__workflows__list_workflow_runs_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "list_workflow_runs",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_workspaceid = <String>::sse_decode(&mut deserializer);
+            let api_workflowid = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, String>(
+                    (move || async move {
+                        let output_ok = crate::api::workflows::list_workflow_runs(
+                            api_workspaceid,
+                            api_workflowid,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__workflows__list_workflows_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "list_workflows",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_workspaceid = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, String>(
+                    (move || async move {
+                        let output_ok =
+                            crate::api::workflows::list_workflows(api_workspaceid).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__commands__list_workspaces_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -5575,6 +5731,45 @@ fn wire__veyak_models__request_item_sort_order_impl(
         },
     )
 }
+fn wire__crate__api__workflows__run_workflow_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "run_workflow",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_workspaceid = <String>::sse_decode(&mut deserializer);
+            let api_workflowid = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, String>(
+                    (move || async move {
+                        let output_ok =
+                            crate::api::workflows::run_workflow(api_workspaceid, api_workflowid)
+                                .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__commands__save_request_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -5639,6 +5834,42 @@ fn wire__crate__api__commands__save_theme_impl(
                 transform_result_sse::<_, String>(
                     (move || async move {
                         let output_ok = crate::api::commands::save_theme(api_theme).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__workflows__save_workflow_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "save_workflow",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_workflow = <veyak_models::Workflow>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, String>(
+                    (move || async move {
+                        let output_ok = crate::api::workflows::save_workflow(api_workflow).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -6619,6 +6850,11 @@ const _: fn() = || {
         let _: Vec<veyak_models::EnvironmentVariable> = EnvironmentWithVariables.variables;
     }
     {
+        let ExtractedValue = None::<veyak_models::ExtractedValue>.unwrap();
+        let _: String = ExtractedValue.name;
+        let _: String = ExtractedValue.value;
+    }
+    {
         let Folder = None::<veyak_models::Folder>.unwrap();
         let _: String = Folder.id;
         let _: String = Folder.collection_id;
@@ -6791,6 +7027,34 @@ const _: fn() = || {
         let _: Option<String> = ScriptTestResult.error;
     }
     {
+        let StatusRule = None::<veyak_models::StatusRule>.unwrap();
+        let _: u16 = StatusRule.status;
+        let _: veyak_models::StepAction = StatusRule.action;
+    }
+    match None::<veyak_models::StepAction>.unwrap() {
+        veyak_models::StepAction::Continue => {}
+        veyak_models::StepAction::Goto { step_id } => {
+            let _: String = step_id;
+        }
+        veyak_models::StepAction::Stop => {}
+        veyak_models::StepAction::Fail => {}
+    }
+    {
+        let StepExtraction = None::<veyak_models::StepExtraction>.unwrap();
+        let _: String = StepExtraction.from;
+        let _: String = StepExtraction.to;
+    }
+    {
+        let StepRunResult = None::<veyak_models::StepRunResult>.unwrap();
+        let _: String = StepRunResult.step_id;
+        let _: String = StepRunResult.step_name;
+        let _: Option<u16> = StepRunResult.status;
+        let _: i64 = StepRunResult.time_ms;
+        let _: Vec<veyak_models::ExtractedValue> = StepRunResult.extracted;
+        let _: String = StepRunResult.action_taken;
+        let _: Option<String> = StepRunResult.error;
+    }
+    {
         let Theme = None::<veyak_models::Theme>.unwrap();
         let _: String = Theme.schema;
         let _: String = Theme.id;
@@ -6868,6 +7132,33 @@ const _: fn() = || {
         let _: Option<String> = User.email;
         let _: Option<String> = User.picture;
         let _: Option<String> = User.updated_at;
+    }
+    {
+        let Workflow = None::<veyak_models::Workflow>.unwrap();
+        let _: String = Workflow.id;
+        let _: String = Workflow.workspace_id;
+        let _: String = Workflow.name;
+        let _: String = Workflow.description;
+        let _: Vec<veyak_models::WorkflowStep> = Workflow.steps;
+        let _: String = Workflow.created_at;
+        let _: String = Workflow.updated_at;
+    }
+    {
+        let WorkflowRun = None::<veyak_models::WorkflowRun>.unwrap();
+        let _: String = WorkflowRun.id;
+        let _: String = WorkflowRun.workflow_id;
+        let _: veyak_models::WorkflowRunStatus = WorkflowRun.status;
+        let _: Vec<veyak_models::StepRunResult> = WorkflowRun.steps;
+        let _: String = WorkflowRun.started_at;
+        let _: Option<String> = WorkflowRun.finished_at;
+    }
+    {
+        let WorkflowStep = None::<veyak_models::WorkflowStep>.unwrap();
+        let _: String = WorkflowStep.id;
+        let _: String = WorkflowStep.name;
+        let _: String = WorkflowStep.request_id;
+        let _: Vec<veyak_models::StepExtraction> = WorkflowStep.extract;
+        let _: Vec<veyak_models::StatusRule> = WorkflowStep.on_status;
     }
     {
         let Workspace = None::<veyak_models::Workspace>.unwrap();
@@ -7402,6 +7693,18 @@ impl SseDecode for veyak_models::ExportFormat {
             2 => veyak_models::ExportFormat::Yaak,
             3 => veyak_models::ExportFormat::Veyak,
             _ => unreachable!("Invalid variant for ExportFormat: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for veyak_models::ExtractedValue {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_value = <String>::sse_decode(deserializer);
+        return veyak_models::ExtractedValue {
+            name: var_name,
+            value: var_value,
         };
     }
 }
@@ -7967,6 +8270,18 @@ impl SseDecode for Vec<veyak_models::EnvironmentWithVariables> {
     }
 }
 
+impl SseDecode for Vec<veyak_models::ExtractedValue> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<veyak_models::ExtractedValue>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<veyak_models::FolderNode> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -8135,6 +8450,42 @@ impl SseDecode for Vec<veyak_models::ScriptTestResult> {
     }
 }
 
+impl SseDecode for Vec<veyak_models::StatusRule> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<veyak_models::StatusRule>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<veyak_models::StepExtraction> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<veyak_models::StepExtraction>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<veyak_models::StepRunResult> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<veyak_models::StepRunResult>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<veyak_models::Theme> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -8154,6 +8505,42 @@ impl SseDecode for Vec<veyak_models::UploadedFile> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<veyak_models::UploadedFile>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<veyak_models::Workflow> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<veyak_models::Workflow>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<veyak_models::WorkflowRun> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<veyak_models::WorkflowRun>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<veyak_models::WorkflowStep> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<veyak_models::WorkflowStep>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -8340,6 +8727,17 @@ impl SseDecode for Option<crate::api::deep_link::ThemeDeepLinkDto> {
     }
 }
 
+impl SseDecode for Option<u16> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<u16>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<veyak_models::User> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -8517,6 +8915,79 @@ impl SseDecode for veyak_models::ScriptTestResult {
         return veyak_models::ScriptTestResult {
             name: var_name,
             passed: var_passed,
+            error: var_error,
+        };
+    }
+}
+
+impl SseDecode for veyak_models::StatusRule {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_status = <u16>::sse_decode(deserializer);
+        let mut var_action = <veyak_models::StepAction>::sse_decode(deserializer);
+        return veyak_models::StatusRule {
+            status: var_status,
+            action: var_action,
+        };
+    }
+}
+
+impl SseDecode for veyak_models::StepAction {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                return veyak_models::StepAction::Continue;
+            }
+            1 => {
+                let mut var_stepId = <String>::sse_decode(deserializer);
+                return veyak_models::StepAction::Goto {
+                    step_id: var_stepId,
+                };
+            }
+            2 => {
+                return veyak_models::StepAction::Stop;
+            }
+            3 => {
+                return veyak_models::StepAction::Fail;
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseDecode for veyak_models::StepExtraction {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_from = <String>::sse_decode(deserializer);
+        let mut var_to = <String>::sse_decode(deserializer);
+        return veyak_models::StepExtraction {
+            from: var_from,
+            to: var_to,
+        };
+    }
+}
+
+impl SseDecode for veyak_models::StepRunResult {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_stepId = <String>::sse_decode(deserializer);
+        let mut var_stepName = <String>::sse_decode(deserializer);
+        let mut var_status = <Option<u16>>::sse_decode(deserializer);
+        let mut var_timeMs = <i64>::sse_decode(deserializer);
+        let mut var_extracted = <Vec<veyak_models::ExtractedValue>>::sse_decode(deserializer);
+        let mut var_actionTaken = <String>::sse_decode(deserializer);
+        let mut var_error = <Option<String>>::sse_decode(deserializer);
+        return veyak_models::StepRunResult {
+            step_id: var_stepId,
+            step_name: var_stepName,
+            status: var_status,
+            time_ms: var_timeMs,
+            extracted: var_extracted,
+            action_taken: var_actionTaken,
             error: var_error,
         };
     }
@@ -8756,6 +9227,79 @@ impl SseDecode for usize {
     }
 }
 
+impl SseDecode for veyak_models::Workflow {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_workspaceId = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_description = <String>::sse_decode(deserializer);
+        let mut var_steps = <Vec<veyak_models::WorkflowStep>>::sse_decode(deserializer);
+        let mut var_createdAt = <String>::sse_decode(deserializer);
+        let mut var_updatedAt = <String>::sse_decode(deserializer);
+        return veyak_models::Workflow {
+            id: var_id,
+            workspace_id: var_workspaceId,
+            name: var_name,
+            description: var_description,
+            steps: var_steps,
+            created_at: var_createdAt,
+            updated_at: var_updatedAt,
+        };
+    }
+}
+
+impl SseDecode for veyak_models::WorkflowRun {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_workflowId = <String>::sse_decode(deserializer);
+        let mut var_status = <veyak_models::WorkflowRunStatus>::sse_decode(deserializer);
+        let mut var_steps = <Vec<veyak_models::StepRunResult>>::sse_decode(deserializer);
+        let mut var_startedAt = <String>::sse_decode(deserializer);
+        let mut var_finishedAt = <Option<String>>::sse_decode(deserializer);
+        return veyak_models::WorkflowRun {
+            id: var_id,
+            workflow_id: var_workflowId,
+            status: var_status,
+            steps: var_steps,
+            started_at: var_startedAt,
+            finished_at: var_finishedAt,
+        };
+    }
+}
+
+impl SseDecode for veyak_models::WorkflowRunStatus {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => veyak_models::WorkflowRunStatus::Running,
+            1 => veyak_models::WorkflowRunStatus::Success,
+            2 => veyak_models::WorkflowRunStatus::Failed,
+            _ => unreachable!("Invalid variant for WorkflowRunStatus: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for veyak_models::WorkflowStep {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_requestId = <String>::sse_decode(deserializer);
+        let mut var_extract = <Vec<veyak_models::StepExtraction>>::sse_decode(deserializer);
+        let mut var_onStatus = <Vec<veyak_models::StatusRule>>::sse_decode(deserializer);
+        return veyak_models::WorkflowStep {
+            id: var_id,
+            name: var_name,
+            request_id: var_requestId,
+            extract: var_extract,
+            on_status: var_onStatus,
+        };
+    }
+}
+
 impl SseDecode for veyak_models::Workspace {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -8834,169 +9378,177 @@ fn pde_ffi_dispatcher_primary_impl(
         }
         73 => wire__crate__api__commands__delete_request_impl(port, ptr, rust_vec_len, data_len),
         74 => wire__crate__api__commands__delete_theme_impl(port, ptr, rust_vec_len, data_len),
-        75 => wire__crate__api__commands__delete_workspace_impl(port, ptr, rust_vec_len, data_len),
-        76 => {
+        75 => wire__crate__api__workflows__delete_workflow_impl(port, ptr, rust_vec_len, data_len),
+        76 => wire__crate__api__commands__delete_workspace_impl(port, ptr, rust_vec_len, data_len),
+        77 => {
             wire__crate__api__commands__detect_import_format_impl(port, ptr, rust_vec_len, data_len)
         }
-        77 => wire__crate__api__commands__duplicate_request_impl(port, ptr, rust_vec_len, data_len),
-        78 => wire__crate__api__commands__export_collection_impl(port, ptr, rust_vec_len, data_len),
-        79 => {
+        78 => wire__crate__api__commands__duplicate_request_impl(port, ptr, rust_vec_len, data_len),
+        79 => wire__crate__api__commands__export_collection_impl(port, ptr, rust_vec_len, data_len),
+        80 => {
             wire__crate__api__commands__export_environment_impl(port, ptr, rust_vec_len, data_len)
         }
-        80 => wire__veyak_models__export_format_default_impl(port, ptr, rust_vec_len, data_len),
-        81 => wire__crate__api__commands__export_workspace_impl(port, ptr, rust_vec_len, data_len),
-        82 => {
+        81 => wire__veyak_models__export_format_default_impl(port, ptr, rust_vec_len, data_len),
+        82 => wire__crate__api__commands__export_workspace_impl(port, ptr, rust_vec_len, data_len),
+        83 => {
             wire__crate__api__commands__fetch_theme_preview_impl(port, ptr, rust_vec_len, data_len)
         }
-        83 => wire__veyak_models__font_settings_default_impl(port, ptr, rust_vec_len, data_len),
-        84 => wire__crate__api__commands__get_access_token_impl(port, ptr, rust_vec_len, data_len),
-        85 => wire__crate__api__commands__get_active_state_impl(port, ptr, rust_vec_len, data_len),
-        86 => wire__crate__api__commands__get_active_state_full_impl(
+        84 => wire__veyak_models__font_settings_default_impl(port, ptr, rust_vec_len, data_len),
+        85 => wire__crate__api__commands__get_access_token_impl(port, ptr, rust_vec_len, data_len),
+        86 => wire__crate__api__commands__get_active_state_impl(port, ptr, rust_vec_len, data_len),
+        87 => wire__crate__api__commands__get_active_state_full_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        87 => {
+        88 => {
             wire__crate__api__commands__get_addition_types_impl(port, ptr, rust_vec_len, data_len)
         }
-        88 => wire__crate__api__commands__get_auth_state_impl(port, ptr, rust_vec_len, data_len),
-        89 => {
+        89 => wire__crate__api__commands__get_auth_state_impl(port, ptr, rust_vec_len, data_len),
+        90 => {
             wire__crate__api__commands__get_collection_tree_impl(port, ptr, rust_vec_len, data_len)
         }
-        90 => {
+        91 => {
             wire__crate__api__commands__get_collection_trees_impl(port, ptr, rust_vec_len, data_len)
         }
-        91 => wire__crate__api__commands__get_current_user_impl(port, ptr, rust_vec_len, data_len),
-        92 => wire__crate__api__commands__get_request_impl(port, ptr, rust_vec_len, data_len),
-        93 => wire__crate__api__commands__get_settings_impl(port, ptr, rust_vec_len, data_len),
-        94 => wire__crate__api__commands__get_system_fonts_impl(port, ptr, rust_vec_len, data_len),
-        95 => wire__veyak_models__graph_ql_request_default_impl(port, ptr, rust_vec_len, data_len),
-        96 => wire__veyak_models__graph_ql_request_type_default_impl(
+        92 => wire__crate__api__commands__get_current_user_impl(port, ptr, rust_vec_len, data_len),
+        93 => wire__crate__api__commands__get_request_impl(port, ptr, rust_vec_len, data_len),
+        94 => wire__crate__api__commands__get_settings_impl(port, ptr, rust_vec_len, data_len),
+        95 => wire__crate__api__commands__get_system_fonts_impl(port, ptr, rust_vec_len, data_len),
+        96 => wire__crate__api__workflows__get_workflow_impl(port, ptr, rust_vec_len, data_len),
+        97 => wire__veyak_models__graph_ql_request_default_impl(port, ptr, rust_vec_len, data_len),
+        98 => wire__veyak_models__graph_ql_request_type_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        97 => wire__crate__api__commands__graphql_execute_impl(port, ptr, rust_vec_len, data_len),
-        98 => wire__crate__api__dto_commands__graphql_execute_dto_impl(
+        99 => wire__crate__api__commands__graphql_execute_impl(port, ptr, rust_vec_len, data_len),
+        100 => wire__crate__api__dto_commands__graphql_execute_dto_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        99 => {
+        101 => {
             wire__crate__api__commands__graphql_introspect_impl(port, ptr, rust_vec_len, data_len)
         }
-        100 => {
+        102 => {
             wire__crate__api__commands__graphql_subscribe_impl(port, ptr, rust_vec_len, data_len)
         }
-        101 => {
+        103 => {
             wire__crate__api__commands__graphql_unsubscribe_impl(port, ptr, rust_vec_len, data_len)
         }
-        102 => wire__crate__api__commands__grpc_cancel_impl(port, ptr, rust_vec_len, data_len),
-        103 => wire__veyak_models__grpc_event_type_default_impl(port, ptr, rust_vec_len, data_len),
-        104 => wire__crate__api__commands__grpc_invoke_impl(port, ptr, rust_vec_len, data_len),
-        105 => {
+        104 => wire__crate__api__commands__grpc_cancel_impl(port, ptr, rust_vec_len, data_len),
+        105 => wire__veyak_models__grpc_event_type_default_impl(port, ptr, rust_vec_len, data_len),
+        106 => wire__crate__api__commands__grpc_invoke_impl(port, ptr, rust_vec_len, data_len),
+        107 => {
             wire__crate__api__dto_commands__grpc_invoke_dto_impl(port, ptr, rust_vec_len, data_len)
         }
-        106 => wire__crate__api__commands__grpc_parse_proto_impl(port, ptr, rust_vec_len, data_len),
-        107 => wire__crate__api__commands__grpc_reflect_impl(port, ptr, rust_vec_len, data_len),
-        108 => {
+        108 => wire__crate__api__commands__grpc_parse_proto_impl(port, ptr, rust_vec_len, data_len),
+        109 => wire__crate__api__commands__grpc_reflect_impl(port, ptr, rust_vec_len, data_len),
+        110 => {
             wire__crate__api__commands__grpc_send_message_impl(port, ptr, rust_vec_len, data_len)
         }
-        109 => wire__crate__api__commands__import_data_impl(port, ptr, rust_vec_len, data_len),
-        110 => wire__crate__api__commands__import_file_impl(port, ptr, rust_vec_len, data_len),
-        111 => wire__veyak_models__import_format_default_impl(port, ptr, rust_vec_len, data_len),
-        112 => wire__veyak_models__import_summary_default_impl(port, ptr, rust_vec_len, data_len),
-        113 => wire__crate__api__commands__install_theme_impl(port, ptr, rust_vec_len, data_len),
-        114 => wire__crate__api__commands__is_authenticated_impl(port, ptr, rust_vec_len, data_len),
-        115 => wire__crate__api__commands__list_collections_impl(port, ptr, rust_vec_len, data_len),
-        116 => {
+        111 => wire__crate__api__commands__import_data_impl(port, ptr, rust_vec_len, data_len),
+        112 => wire__crate__api__commands__import_file_impl(port, ptr, rust_vec_len, data_len),
+        113 => wire__veyak_models__import_format_default_impl(port, ptr, rust_vec_len, data_len),
+        114 => wire__veyak_models__import_summary_default_impl(port, ptr, rust_vec_len, data_len),
+        115 => wire__crate__api__commands__install_theme_impl(port, ptr, rust_vec_len, data_len),
+        116 => wire__crate__api__commands__is_authenticated_impl(port, ptr, rust_vec_len, data_len),
+        117 => wire__crate__api__commands__list_collections_impl(port, ptr, rust_vec_len, data_len),
+        118 => {
             wire__crate__api__commands__list_environments_impl(port, ptr, rust_vec_len, data_len)
         }
-        117 => wire__crate__api__commands__list_history_impl(port, ptr, rust_vec_len, data_len),
-        118 => {
+        119 => wire__crate__api__commands__list_history_impl(port, ptr, rust_vec_len, data_len),
+        120 => {
             wire__crate__api__commands__list_request_history_impl(port, ptr, rust_vec_len, data_len)
         }
-        119 => wire__crate__api__commands__list_themes_impl(port, ptr, rust_vec_len, data_len),
-        120 => wire__crate__api__commands__list_variables_impl(port, ptr, rust_vec_len, data_len),
-        121 => wire__crate__api__commands__list_workspaces_impl(port, ptr, rust_vec_len, data_len),
-        122 => wire__veyak_models__mcp_settings_default_impl(port, ptr, rust_vec_len, data_len),
-        123 => wire__crate__api__commands__move_item_impl(port, ptr, rust_vec_len, data_len),
-        124 => wire__crate__api__oauth__oauth_cancel_server_impl(port, ptr, rust_vec_len, data_len),
-        125 => wire__crate__api__oauth__oauth_start_server_impl(port, ptr, rust_vec_len, data_len),
-        126 => {
+        121 => wire__crate__api__commands__list_themes_impl(port, ptr, rust_vec_len, data_len),
+        122 => wire__crate__api__commands__list_variables_impl(port, ptr, rust_vec_len, data_len),
+        123 => {
+            wire__crate__api__workflows__list_workflow_runs_impl(port, ptr, rust_vec_len, data_len)
+        }
+        124 => wire__crate__api__workflows__list_workflows_impl(port, ptr, rust_vec_len, data_len),
+        125 => wire__crate__api__commands__list_workspaces_impl(port, ptr, rust_vec_len, data_len),
+        126 => wire__veyak_models__mcp_settings_default_impl(port, ptr, rust_vec_len, data_len),
+        127 => wire__crate__api__commands__move_item_impl(port, ptr, rust_vec_len, data_len),
+        128 => wire__crate__api__oauth__oauth_cancel_server_impl(port, ptr, rust_vec_len, data_len),
+        129 => wire__crate__api__oauth__oauth_start_server_impl(port, ptr, rust_vec_len, data_len),
+        130 => {
             wire__crate__api__oauth__oauth_wait_redirect_uri_impl(port, ptr, rust_vec_len, data_len)
         }
-        127 => {
+        131 => {
             wire__crate__api__deep_link__parse_theme_link_impl(port, ptr, rust_vec_len, data_len)
         }
-        128 => {
+        132 => {
             wire__crate__api__commands__rename_collection_impl(port, ptr, rust_vec_len, data_len)
         }
-        129 => {
+        133 => {
             wire__crate__api__commands__rename_environment_impl(port, ptr, rust_vec_len, data_len)
         }
-        130 => wire__crate__api__commands__rename_folder_impl(port, ptr, rust_vec_len, data_len),
-        131 => wire__crate__api__commands__rename_request_impl(port, ptr, rust_vec_len, data_len),
-        132 => wire__crate__api__commands__rename_workspace_impl(port, ptr, rust_vec_len, data_len),
-        133 => {
+        134 => wire__crate__api__commands__rename_folder_impl(port, ptr, rust_vec_len, data_len),
+        135 => wire__crate__api__commands__rename_request_impl(port, ptr, rust_vec_len, data_len),
+        136 => wire__crate__api__commands__rename_workspace_impl(port, ptr, rust_vec_len, data_len),
+        137 => {
             wire__crate__api__commands__replace_variables_impl(port, ptr, rust_vec_len, data_len)
         }
-        134 => wire__veyak_models__request_body_default_impl(port, ptr, rust_vec_len, data_len),
-        135 => wire__veyak_models__request_item_sort_order_impl(port, ptr, rust_vec_len, data_len),
-        136 => wire__crate__api__commands__save_request_impl(port, ptr, rust_vec_len, data_len),
-        137 => wire__crate__api__commands__save_theme_impl(port, ptr, rust_vec_len, data_len),
-        138 => wire__veyak_models__script_language_default_impl(port, ptr, rust_vec_len, data_len),
-        139 => wire__crate__api__commands__send_request_impl(port, ptr, rust_vec_len, data_len),
-        140 => {
+        138 => wire__veyak_models__request_body_default_impl(port, ptr, rust_vec_len, data_len),
+        139 => wire__veyak_models__request_item_sort_order_impl(port, ptr, rust_vec_len, data_len),
+        140 => wire__crate__api__workflows__run_workflow_impl(port, ptr, rust_vec_len, data_len),
+        141 => wire__crate__api__commands__save_request_impl(port, ptr, rust_vec_len, data_len),
+        142 => wire__crate__api__commands__save_theme_impl(port, ptr, rust_vec_len, data_len),
+        143 => wire__crate__api__workflows__save_workflow_impl(port, ptr, rust_vec_len, data_len),
+        144 => wire__veyak_models__script_language_default_impl(port, ptr, rust_vec_len, data_len),
+        145 => wire__crate__api__commands__send_request_impl(port, ptr, rust_vec_len, data_len),
+        146 => {
             wire__crate__api__dto_commands__send_request_dto_impl(port, ptr, rust_vec_len, data_len)
         }
-        141 => wire__crate__api__commands__set_active_collection_impl(
+        147 => wire__crate__api__commands__set_active_collection_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        142 => wire__crate__api__commands__set_active_environment_impl(
+        148 => wire__crate__api__commands__set_active_environment_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        143 => wire__crate__api__commands__set_active_theme_impl(port, ptr, rust_vec_len, data_len),
-        144 => {
+        149 => wire__crate__api__commands__set_active_theme_impl(port, ptr, rust_vec_len, data_len),
+        150 => {
             wire__crate__api__commands__set_active_workspace_impl(port, ptr, rust_vec_len, data_len)
         }
-        145 => wire__crate__api__commands__set_env_variable_impl(port, ptr, rust_vec_len, data_len),
-        146 => wire__crate__api__events__subscribe_events_impl(port, ptr, rust_vec_len, data_len),
-        147 => wire__veyak_models__theme_default_impl(port, ptr, rust_vec_len, data_len),
-        148 => wire__veyak_models__theme_syntax_default_impl(port, ptr, rust_vec_len, data_len),
-        149 => wire__veyak_models__theme_tokens_default_impl(port, ptr, rust_vec_len, data_len),
-        150 => wire__veyak_models__theme_ui_default_impl(port, ptr, rust_vec_len, data_len),
-        151 => wire__veyak_models__theme_variant_default_impl(port, ptr, rust_vec_len, data_len),
-        152 => wire__crate__api__commands__update_settings_impl(port, ptr, rust_vec_len, data_len),
-        153 => wire__veyak_models__user_default_impl(port, ptr, rust_vec_len, data_len),
-        154 => {
+        151 => wire__crate__api__commands__set_env_variable_impl(port, ptr, rust_vec_len, data_len),
+        152 => wire__crate__api__events__subscribe_events_impl(port, ptr, rust_vec_len, data_len),
+        153 => wire__veyak_models__theme_default_impl(port, ptr, rust_vec_len, data_len),
+        154 => wire__veyak_models__theme_syntax_default_impl(port, ptr, rust_vec_len, data_len),
+        155 => wire__veyak_models__theme_tokens_default_impl(port, ptr, rust_vec_len, data_len),
+        156 => wire__veyak_models__theme_ui_default_impl(port, ptr, rust_vec_len, data_len),
+        157 => wire__veyak_models__theme_variant_default_impl(port, ptr, rust_vec_len, data_len),
+        158 => wire__crate__api__commands__update_settings_impl(port, ptr, rust_vec_len, data_len),
+        159 => wire__veyak_models__user_default_impl(port, ptr, rust_vec_len, data_len),
+        160 => {
             wire__crate__api__commands__ws_add_saved_message_impl(port, ptr, rust_vec_len, data_len)
         }
-        155 => wire__crate__api__commands__ws_connect_impl(port, ptr, rust_vec_len, data_len),
-        156 => wire__crate__api__commands__ws_delete_saved_message_impl(
+        161 => wire__crate__api__commands__ws_connect_impl(port, ptr, rust_vec_len, data_len),
+        162 => wire__crate__api__commands__ws_delete_saved_message_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        157 => wire__crate__api__commands__ws_disconnect_impl(port, ptr, rust_vec_len, data_len),
-        158 => wire__crate__api__commands__ws_list_saved_messages_impl(
+        163 => wire__crate__api__commands__ws_disconnect_impl(port, ptr, rust_vec_len, data_len),
+        164 => wire__crate__api__commands__ws_list_saved_messages_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        159 => wire__crate__api__commands__ws_send_impl(port, ptr, rust_vec_len, data_len),
-        160 => wire__crate__api__commands__ws_update_saved_message_impl(
+        165 => wire__crate__api__commands__ws_send_impl(port, ptr, rust_vec_len, data_len),
+        166 => wire__crate__api__commands__ws_update_saved_message_impl(
             port,
             ptr,
             rust_vec_len,
@@ -9842,6 +10394,27 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<veyak_models::ExportFormat>>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::ExtractedValue> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.name.into_into_dart().into_dart(),
+            self.0.value.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<veyak_models::ExtractedValue>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<veyak_models::ExtractedValue>>
+    for veyak_models::ExtractedValue
+{
+    fn into_into_dart(self) -> FrbWrapper<veyak_models::ExtractedValue> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::Folder> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -10556,6 +11129,101 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<veyak_models::ScriptTestResult
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::StatusRule> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.status.into_into_dart().into_dart(),
+            self.0.action.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<veyak_models::StatusRule>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<veyak_models::StatusRule>>
+    for veyak_models::StatusRule
+{
+    fn into_into_dart(self) -> FrbWrapper<veyak_models::StatusRule> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::StepAction> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            veyak_models::StepAction::Continue => [0.into_dart()].into_dart(),
+            veyak_models::StepAction::Goto { step_id } => {
+                [1.into_dart(), step_id.into_into_dart().into_dart()].into_dart()
+            }
+            veyak_models::StepAction::Stop => [2.into_dart()].into_dart(),
+            veyak_models::StepAction::Fail => [3.into_dart()].into_dart(),
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<veyak_models::StepAction>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<veyak_models::StepAction>>
+    for veyak_models::StepAction
+{
+    fn into_into_dart(self) -> FrbWrapper<veyak_models::StepAction> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::StepExtraction> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.from.into_into_dart().into_dart(),
+            self.0.to.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<veyak_models::StepExtraction>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<veyak_models::StepExtraction>>
+    for veyak_models::StepExtraction
+{
+    fn into_into_dart(self) -> FrbWrapper<veyak_models::StepExtraction> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::StepRunResult> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.step_id.into_into_dart().into_dart(),
+            self.0.step_name.into_into_dart().into_dart(),
+            self.0.status.into_into_dart().into_dart(),
+            self.0.time_ms.into_into_dart().into_dart(),
+            self.0.extracted.into_into_dart().into_dart(),
+            self.0.action_taken.into_into_dart().into_dart(),
+            self.0.error.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<veyak_models::StepRunResult>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<veyak_models::StepRunResult>>
+    for veyak_models::StepRunResult
+{
+    fn into_into_dart(self) -> FrbWrapper<veyak_models::StepRunResult> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::Theme> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -10765,6 +11433,103 @@ impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
 }
 impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<veyak_models::User>> for veyak_models::User {
     fn into_into_dart(self) -> FrbWrapper<veyak_models::User> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::Workflow> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.id.into_into_dart().into_dart(),
+            self.0.workspace_id.into_into_dart().into_dart(),
+            self.0.name.into_into_dart().into_dart(),
+            self.0.description.into_into_dart().into_dart(),
+            self.0.steps.into_into_dart().into_dart(),
+            self.0.created_at.into_into_dart().into_dart(),
+            self.0.updated_at.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<veyak_models::Workflow>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<veyak_models::Workflow>>
+    for veyak_models::Workflow
+{
+    fn into_into_dart(self) -> FrbWrapper<veyak_models::Workflow> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::WorkflowRun> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.id.into_into_dart().into_dart(),
+            self.0.workflow_id.into_into_dart().into_dart(),
+            self.0.status.into_into_dart().into_dart(),
+            self.0.steps.into_into_dart().into_dart(),
+            self.0.started_at.into_into_dart().into_dart(),
+            self.0.finished_at.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<veyak_models::WorkflowRun>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<veyak_models::WorkflowRun>>
+    for veyak_models::WorkflowRun
+{
+    fn into_into_dart(self) -> FrbWrapper<veyak_models::WorkflowRun> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::WorkflowRunStatus> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            veyak_models::WorkflowRunStatus::Running => 0.into_dart(),
+            veyak_models::WorkflowRunStatus::Success => 1.into_dart(),
+            veyak_models::WorkflowRunStatus::Failed => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<veyak_models::WorkflowRunStatus>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<veyak_models::WorkflowRunStatus>>
+    for veyak_models::WorkflowRunStatus
+{
+    fn into_into_dart(self) -> FrbWrapper<veyak_models::WorkflowRunStatus> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::WorkflowStep> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.id.into_into_dart().into_dart(),
+            self.0.name.into_into_dart().into_dart(),
+            self.0.request_id.into_into_dart().into_dart(),
+            self.0.extract.into_into_dart().into_dart(),
+            self.0.on_status.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<veyak_models::WorkflowStep>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<veyak_models::WorkflowStep>>
+    for veyak_models::WorkflowStep
+{
+    fn into_into_dart(self) -> FrbWrapper<veyak_models::WorkflowStep> {
         self.into()
     }
 }
@@ -11206,6 +11971,14 @@ impl SseEncode for veyak_models::ExportFormat {
     }
 }
 
+impl SseEncode for veyak_models::ExtractedValue {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.name, serializer);
+        <String>::sse_encode(self.value, serializer);
+    }
+}
+
 impl SseEncode for f32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -11629,6 +12402,16 @@ impl SseEncode for Vec<veyak_models::EnvironmentWithVariables> {
     }
 }
 
+impl SseEncode for Vec<veyak_models::ExtractedValue> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <veyak_models::ExtractedValue>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<veyak_models::FolderNode> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -11769,6 +12552,36 @@ impl SseEncode for Vec<veyak_models::ScriptTestResult> {
     }
 }
 
+impl SseEncode for Vec<veyak_models::StatusRule> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <veyak_models::StatusRule>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<veyak_models::StepExtraction> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <veyak_models::StepExtraction>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<veyak_models::StepRunResult> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <veyak_models::StepRunResult>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<veyak_models::Theme> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -11785,6 +12598,36 @@ impl SseEncode for Vec<veyak_models::UploadedFile> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <veyak_models::UploadedFile>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<veyak_models::Workflow> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <veyak_models::Workflow>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<veyak_models::WorkflowRun> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <veyak_models::WorkflowRun>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<veyak_models::WorkflowStep> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <veyak_models::WorkflowStep>::sse_encode(item, serializer);
         }
     }
 }
@@ -11947,6 +12790,16 @@ impl SseEncode for Option<crate::api::deep_link::ThemeDeepLinkDto> {
     }
 }
 
+impl SseEncode for Option<u16> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <u16>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<veyak_models::User> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -12102,6 +12955,59 @@ impl SseEncode for veyak_models::ScriptTestResult {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.name, serializer);
         <bool>::sse_encode(self.passed, serializer);
+        <Option<String>>::sse_encode(self.error, serializer);
+    }
+}
+
+impl SseEncode for veyak_models::StatusRule {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u16>::sse_encode(self.status, serializer);
+        <veyak_models::StepAction>::sse_encode(self.action, serializer);
+    }
+}
+
+impl SseEncode for veyak_models::StepAction {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            veyak_models::StepAction::Continue => {
+                <i32>::sse_encode(0, serializer);
+            }
+            veyak_models::StepAction::Goto { step_id } => {
+                <i32>::sse_encode(1, serializer);
+                <String>::sse_encode(step_id, serializer);
+            }
+            veyak_models::StepAction::Stop => {
+                <i32>::sse_encode(2, serializer);
+            }
+            veyak_models::StepAction::Fail => {
+                <i32>::sse_encode(3, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseEncode for veyak_models::StepExtraction {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.from, serializer);
+        <String>::sse_encode(self.to, serializer);
+    }
+}
+
+impl SseEncode for veyak_models::StepRunResult {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.step_id, serializer);
+        <String>::sse_encode(self.step_name, serializer);
+        <Option<u16>>::sse_encode(self.status, serializer);
+        <i64>::sse_encode(self.time_ms, serializer);
+        <Vec<veyak_models::ExtractedValue>>::sse_encode(self.extracted, serializer);
+        <String>::sse_encode(self.action_taken, serializer);
         <Option<String>>::sse_encode(self.error, serializer);
     }
 }
@@ -12267,6 +13173,59 @@ impl SseEncode for usize {
             .cursor
             .write_u64::<NativeEndian>(self as _)
             .unwrap();
+    }
+}
+
+impl SseEncode for veyak_models::Workflow {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.workspace_id, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <String>::sse_encode(self.description, serializer);
+        <Vec<veyak_models::WorkflowStep>>::sse_encode(self.steps, serializer);
+        <String>::sse_encode(self.created_at, serializer);
+        <String>::sse_encode(self.updated_at, serializer);
+    }
+}
+
+impl SseEncode for veyak_models::WorkflowRun {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.workflow_id, serializer);
+        <veyak_models::WorkflowRunStatus>::sse_encode(self.status, serializer);
+        <Vec<veyak_models::StepRunResult>>::sse_encode(self.steps, serializer);
+        <String>::sse_encode(self.started_at, serializer);
+        <Option<String>>::sse_encode(self.finished_at, serializer);
+    }
+}
+
+impl SseEncode for veyak_models::WorkflowRunStatus {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                veyak_models::WorkflowRunStatus::Running => 0,
+                veyak_models::WorkflowRunStatus::Success => 1,
+                veyak_models::WorkflowRunStatus::Failed => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for veyak_models::WorkflowStep {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <String>::sse_encode(self.request_id, serializer);
+        <Vec<veyak_models::StepExtraction>>::sse_encode(self.extract, serializer);
+        <Vec<veyak_models::StatusRule>>::sse_encode(self.on_status, serializer);
     }
 }
 

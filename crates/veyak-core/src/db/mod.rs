@@ -5,5 +5,6 @@ pub mod history;
 pub mod plugins;
 pub mod settings;
 pub mod themes;
+pub mod workflows;
 pub mod workspaces;
 pub mod ws_messages;

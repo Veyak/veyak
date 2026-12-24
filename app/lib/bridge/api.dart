@@ -7,3 +7,4 @@ export 'api/dto_commands.dart';
 export 'api/events.dart';
 export 'api/init.dart';
 export 'api/oauth.dart';
+export 'api/workflows.dart';

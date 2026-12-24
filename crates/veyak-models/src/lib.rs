@@ -1271,6 +1271,139 @@ pub struct GraphQlSchema {
     pub types: Vec<GraphQlSchemaType>,
 }
 
+// ---------------------------------------------------------------------
+// Workflows — chained requests with conditional branching
+// ---------------------------------------------------------------------
+
+/// A workflow: an ordered chain of request steps with status-code-driven
+/// branching and variable extraction between steps.
+///
+/// Example: login → create pool → create volume → assign volume to user,
+/// where each step extracts values (token, pool id, volume id) from its
+/// response for later steps to use via `{{variable}}` interpolation.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "models.ts")]
+pub struct Workflow {
+    pub id: String,
+    pub workspace_id: String,
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub steps: Vec<WorkflowStep>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+/// One step in a workflow: execute a saved request, extract variables from
+/// its response, then branch on the HTTP status code.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "models.ts")]
+pub struct WorkflowStep {
+    pub id: String,
+    pub name: String,
+    /// The saved request to execute for this step.
+    pub request_id: String,
+    /// Values to extract from the response into workflow variables.
+    #[serde(default)]
+    pub extract: Vec<StepExtraction>,
+    /// Status rules evaluated in order; first match wins. When no rule
+    /// matches, the default action is `Continue`.
+    #[serde(default)]
+    pub on_status: Vec<StatusRule>,
+}
+
+/// Maps a response value to a workflow variable.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "models.ts")]
+pub struct StepExtraction {
+    /// Source path: `body.token`, `body.data.id`, `header.Authorization`, …
+    pub from: String,
+    /// Workflow variable name, usable as `{{name}}` in later steps.
+    pub to: String,
+}
+
+/// A status-code rule: when the step's response status matches `status`,
+/// take `action`. `status: 0` matches any status (catch-all).
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "models.ts")]
+pub struct StatusRule {
+    pub status: u16,
+    pub action: StepAction,
+}
+
+/// What to do after a step's response matches a status rule.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "models.ts")]
+#[cfg_attr(feature = "frb-codegen", flutter_rust_bridge::frb(non_opaque))]
+pub enum StepAction {
+    /// Continue to the next step in order.
+    Continue,
+    /// Jump to a specific step by id (e.g. re-login on 401).
+    Goto { step_id: String },
+    /// Stop the workflow, marking it successful.
+    Stop,
+    /// Stop the workflow, marking it failed.
+    Fail,
+}
+
+/// A recorded workflow execution.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "models.ts")]
+pub struct WorkflowRun {
+    pub id: String,
+    pub workflow_id: String,
+    pub status: WorkflowRunStatus,
+    #[serde(default)]
+    pub steps: Vec<StepRunResult>,
+    pub started_at: String,
+    #[ts(optional)]
+    pub finished_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "models.ts")]
+pub enum WorkflowRunStatus {
+    Running,
+    Success,
+    Failed,
+}
+
+/// The recorded outcome of one step within a workflow run.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "models.ts")]
+pub struct StepRunResult {
+    pub step_id: String,
+    pub step_name: String,
+    /// HTTP status code of the step's response, when it executed.
+    #[ts(optional)]
+    pub status: Option<u16>,
+    pub time_ms: i64,
+    /// Variables extracted by this step: (name, value).
+    #[serde(default)]
+    pub extracted: Vec<ExtractedValue>,
+    /// The branch taken: "continue", "goto:<stepId>", "stop", "fail".
+    pub action_taken: String,
+    #[ts(optional)]
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "models.ts")]
+pub struct ExtractedValue {
+    pub name: String,
+    pub value: String,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

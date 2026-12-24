@@ -435,4 +435,359 @@ class _$RequestItem_GraphQLCopyWithImpl<$Res>
   }
 }
 
+/// @nodoc
+mixin _$StepAction {
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType && other is StepAction);
+  }
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+
+  @override
+  String toString() {
+    return 'StepAction()';
+  }
+}
+
+/// @nodoc
+class $StepActionCopyWith<$Res> {
+  $StepActionCopyWith(StepAction _, $Res Function(StepAction) __);
+}
+
+/// Adds pattern-matching-related methods to [StepAction].
+extension StepActionPatterns on StepAction {
+  /// A variant of `map` that fallback to returning `orElse`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>({
+    TResult Function(StepAction_Continue value)? continue_,
+    TResult Function(StepAction_Goto value)? goto,
+    TResult Function(StepAction_Stop value)? stop,
+    TResult Function(StepAction_Fail value)? fail,
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case StepAction_Continue() when continue_ != null:
+        return continue_(_that);
+      case StepAction_Goto() when goto != null:
+        return goto(_that);
+      case StepAction_Stop() when stop != null:
+        return stop(_that);
+      case StepAction_Fail() when fail != null:
+        return fail(_that);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// Callbacks receives the raw object, upcasted.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case final Subclass2 value:
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>({
+    required TResult Function(StepAction_Continue value) continue_,
+    required TResult Function(StepAction_Goto value) goto,
+    required TResult Function(StepAction_Stop value) stop,
+    required TResult Function(StepAction_Fail value) fail,
+  }) {
+    final _that = this;
+    switch (_that) {
+      case StepAction_Continue():
+        return continue_(_that);
+      case StepAction_Goto():
+        return goto(_that);
+      case StepAction_Stop():
+        return stop(_that);
+      case StepAction_Fail():
+        return fail(_that);
+    }
+  }
+
+  /// A variant of `map` that fallback to returning `null`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>({
+    TResult? Function(StepAction_Continue value)? continue_,
+    TResult? Function(StepAction_Goto value)? goto,
+    TResult? Function(StepAction_Stop value)? stop,
+    TResult? Function(StepAction_Fail value)? fail,
+  }) {
+    final _that = this;
+    switch (_that) {
+      case StepAction_Continue() when continue_ != null:
+        return continue_(_that);
+      case StepAction_Goto() when goto != null:
+        return goto(_that);
+      case StepAction_Stop() when stop != null:
+        return stop(_that);
+      case StepAction_Fail() when fail != null:
+        return fail(_that);
+      case _:
+        return null;
+    }
+  }
+
+  /// A variant of `when` that fallback to an `orElse` callback.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>({
+    TResult Function()? continue_,
+    TResult Function(String stepId)? goto,
+    TResult Function()? stop,
+    TResult Function()? fail,
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case StepAction_Continue() when continue_ != null:
+        return continue_();
+      case StepAction_Goto() when goto != null:
+        return goto(_that.stepId);
+      case StepAction_Stop() when stop != null:
+        return stop();
+      case StepAction_Fail() when fail != null:
+        return fail();
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// As opposed to `map`, this offers destructuring.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case Subclass2(:final field2):
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>({
+    required TResult Function() continue_,
+    required TResult Function(String stepId) goto,
+    required TResult Function() stop,
+    required TResult Function() fail,
+  }) {
+    final _that = this;
+    switch (_that) {
+      case StepAction_Continue():
+        return continue_();
+      case StepAction_Goto():
+        return goto(_that.stepId);
+      case StepAction_Stop():
+        return stop();
+      case StepAction_Fail():
+        return fail();
+    }
+  }
+
+  /// A variant of `when` that fallback to returning `null`
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>({
+    TResult? Function()? continue_,
+    TResult? Function(String stepId)? goto,
+    TResult? Function()? stop,
+    TResult? Function()? fail,
+  }) {
+    final _that = this;
+    switch (_that) {
+      case StepAction_Continue() when continue_ != null:
+        return continue_();
+      case StepAction_Goto() when goto != null:
+        return goto(_that.stepId);
+      case StepAction_Stop() when stop != null:
+        return stop();
+      case StepAction_Fail() when fail != null:
+        return fail();
+      case _:
+        return null;
+    }
+  }
+}
+
+/// @nodoc
+
+class StepAction_Continue extends StepAction {
+  const StepAction_Continue() : super._();
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType && other is StepAction_Continue);
+  }
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+
+  @override
+  String toString() {
+    return 'StepAction.continue_()';
+  }
+}
+
+/// @nodoc
+
+class StepAction_Goto extends StepAction {
+  const StepAction_Goto({required this.stepId}) : super._();
+
+  final String stepId;
+
+  /// Create a copy of StepAction
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  $StepAction_GotoCopyWith<StepAction_Goto> get copyWith =>
+      _$StepAction_GotoCopyWithImpl<StepAction_Goto>(this, _$identity);
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is StepAction_Goto &&
+            (identical(other.stepId, stepId) || other.stepId == stepId));
+  }
+
+  @override
+  int get hashCode {
+    return Object.hash(runtimeType, stepId);
+  }
+
+  @override
+  String toString() {
+    return 'StepAction.goto(stepId: $stepId)';
+  }
+}
+
+/// @nodoc
+abstract mixin class $StepAction_GotoCopyWith<$Res>
+    implements $StepActionCopyWith<$Res> {
+  factory $StepAction_GotoCopyWith(
+          StepAction_Goto value, $Res Function(StepAction_Goto) _then) =
+      _$StepAction_GotoCopyWithImpl;
+  @useResult
+  $Res call({String stepId});
+}
+
+/// @nodoc
+class _$StepAction_GotoCopyWithImpl<$Res>
+    implements $StepAction_GotoCopyWith<$Res> {
+  _$StepAction_GotoCopyWithImpl(this._self, this._then);
+
+  final StepAction_Goto _self;
+  final $Res Function(StepAction_Goto) _then;
+
+  /// Create a copy of StepAction
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  $Res call({
+    Object? stepId = null,
+  }) {
+    return _then(StepAction_Goto(
+      stepId: null == stepId
+          ? _self.stepId
+          : stepId // ignore: cast_nullable_to_non_nullable
+              as String,
+    ));
+  }
+}
+
+/// @nodoc
+
+class StepAction_Stop extends StepAction {
+  const StepAction_Stop() : super._();
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType && other is StepAction_Stop);
+  }
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+
+  @override
+  String toString() {
+    return 'StepAction.stop()';
+  }
+}
+
+/// @nodoc
+
+class StepAction_Fail extends StepAction {
+  const StepAction_Fail() : super._();
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType && other is StepAction_Fail);
+  }
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+
+  @override
+  String toString() {
+    return 'StepAction.fail()';
+  }
+}
+
 // dart format on

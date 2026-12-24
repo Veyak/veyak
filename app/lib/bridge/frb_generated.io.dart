@@ -10,6 +10,7 @@ import 'api/dto_commands.dart';
 import 'api/events.dart';
 import 'api/init.dart';
 import 'api/oauth.dart';
+import 'api/workflows.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi' as ffi;
@@ -139,7 +140,11 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected ThemeDeepLinkDto dco_decode_box_autoadd_theme_deep_link_dto(dynamic raw);
 
+@protected int dco_decode_box_autoadd_u_16(dynamic raw);
+
 @protected User dco_decode_box_autoadd_user(dynamic raw);
+
+@protected Workflow dco_decode_box_autoadd_workflow(dynamic raw);
 
 @protected Workspace dco_decode_box_autoadd_workspace(dynamic raw);
 
@@ -162,6 +167,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected EnvironmentWithVariables dco_decode_environment_with_variables(dynamic raw);
 
 @protected ExportFormat dco_decode_export_format(dynamic raw);
+
+@protected ExtractedValue dco_decode_extracted_value(dynamic raw);
 
 @protected double dco_decode_f_32(dynamic raw);
 
@@ -231,6 +238,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected List<EnvironmentWithVariables> dco_decode_list_environment_with_variables(dynamic raw);
 
+@protected List<ExtractedValue> dco_decode_list_extracted_value(dynamic raw);
+
 @protected List<FolderNode> dco_decode_list_folder_node(dynamic raw);
 
 @protected List<GraphQlArg> dco_decode_list_graph_ql_arg(dynamic raw);
@@ -259,9 +268,21 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected List<ScriptTestResult> dco_decode_list_script_test_result(dynamic raw);
 
+@protected List<StatusRule> dco_decode_list_status_rule(dynamic raw);
+
+@protected List<StepExtraction> dco_decode_list_step_extraction(dynamic raw);
+
+@protected List<StepRunResult> dco_decode_list_step_run_result(dynamic raw);
+
 @protected List<Theme> dco_decode_list_theme(dynamic raw);
 
 @protected List<UploadedFile> dco_decode_list_uploaded_file(dynamic raw);
+
+@protected List<Workflow> dco_decode_list_workflow(dynamic raw);
+
+@protected List<WorkflowRun> dco_decode_list_workflow_run(dynamic raw);
+
+@protected List<WorkflowStep> dco_decode_list_workflow_step(dynamic raw);
 
 @protected List<Workspace> dco_decode_list_workspace(dynamic raw);
 
@@ -295,6 +316,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected ThemeDeepLinkDto? dco_decode_opt_box_autoadd_theme_deep_link_dto(dynamic raw);
 
+@protected int? dco_decode_opt_box_autoadd_u_16(dynamic raw);
+
 @protected User? dco_decode_opt_box_autoadd_user(dynamic raw);
 
 @protected Workspace? dco_decode_opt_box_autoadd_workspace(dynamic raw);
@@ -323,6 +346,14 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected ScriptTestResult dco_decode_script_test_result(dynamic raw);
 
+@protected StatusRule dco_decode_status_rule(dynamic raw);
+
+@protected StepAction dco_decode_step_action(dynamic raw);
+
+@protected StepExtraction dco_decode_step_extraction(dynamic raw);
+
+@protected StepRunResult dco_decode_step_run_result(dynamic raw);
+
 @protected Theme dco_decode_theme(dynamic raw);
 
 @protected ThemeDeepLinkDto dco_decode_theme_deep_link_dto(dynamic raw);
@@ -350,6 +381,14 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected User dco_decode_user(dynamic raw);
 
 @protected BigInt dco_decode_usize(dynamic raw);
+
+@protected Workflow dco_decode_workflow(dynamic raw);
+
+@protected WorkflowRun dco_decode_workflow_run(dynamic raw);
+
+@protected WorkflowRunStatus dco_decode_workflow_run_status(dynamic raw);
+
+@protected WorkflowStep dco_decode_workflow_step(dynamic raw);
 
 @protected Workspace dco_decode_workspace(dynamic raw);
 
@@ -455,7 +494,11 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected ThemeDeepLinkDto sse_decode_box_autoadd_theme_deep_link_dto(SseDeserializer deserializer);
 
+@protected int sse_decode_box_autoadd_u_16(SseDeserializer deserializer);
+
 @protected User sse_decode_box_autoadd_user(SseDeserializer deserializer);
+
+@protected Workflow sse_decode_box_autoadd_workflow(SseDeserializer deserializer);
 
 @protected Workspace sse_decode_box_autoadd_workspace(SseDeserializer deserializer);
 
@@ -478,6 +521,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected EnvironmentWithVariables sse_decode_environment_with_variables(SseDeserializer deserializer);
 
 @protected ExportFormat sse_decode_export_format(SseDeserializer deserializer);
+
+@protected ExtractedValue sse_decode_extracted_value(SseDeserializer deserializer);
 
 @protected double sse_decode_f_32(SseDeserializer deserializer);
 
@@ -547,6 +592,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected List<EnvironmentWithVariables> sse_decode_list_environment_with_variables(SseDeserializer deserializer);
 
+@protected List<ExtractedValue> sse_decode_list_extracted_value(SseDeserializer deserializer);
+
 @protected List<FolderNode> sse_decode_list_folder_node(SseDeserializer deserializer);
 
 @protected List<GraphQlArg> sse_decode_list_graph_ql_arg(SseDeserializer deserializer);
@@ -575,9 +622,21 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected List<ScriptTestResult> sse_decode_list_script_test_result(SseDeserializer deserializer);
 
+@protected List<StatusRule> sse_decode_list_status_rule(SseDeserializer deserializer);
+
+@protected List<StepExtraction> sse_decode_list_step_extraction(SseDeserializer deserializer);
+
+@protected List<StepRunResult> sse_decode_list_step_run_result(SseDeserializer deserializer);
+
 @protected List<Theme> sse_decode_list_theme(SseDeserializer deserializer);
 
 @protected List<UploadedFile> sse_decode_list_uploaded_file(SseDeserializer deserializer);
+
+@protected List<Workflow> sse_decode_list_workflow(SseDeserializer deserializer);
+
+@protected List<WorkflowRun> sse_decode_list_workflow_run(SseDeserializer deserializer);
+
+@protected List<WorkflowStep> sse_decode_list_workflow_step(SseDeserializer deserializer);
 
 @protected List<Workspace> sse_decode_list_workspace(SseDeserializer deserializer);
 
@@ -611,6 +670,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected ThemeDeepLinkDto? sse_decode_opt_box_autoadd_theme_deep_link_dto(SseDeserializer deserializer);
 
+@protected int? sse_decode_opt_box_autoadd_u_16(SseDeserializer deserializer);
+
 @protected User? sse_decode_opt_box_autoadd_user(SseDeserializer deserializer);
 
 @protected Workspace? sse_decode_opt_box_autoadd_workspace(SseDeserializer deserializer);
@@ -639,6 +700,14 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected ScriptTestResult sse_decode_script_test_result(SseDeserializer deserializer);
 
+@protected StatusRule sse_decode_status_rule(SseDeserializer deserializer);
+
+@protected StepAction sse_decode_step_action(SseDeserializer deserializer);
+
+@protected StepExtraction sse_decode_step_extraction(SseDeserializer deserializer);
+
+@protected StepRunResult sse_decode_step_run_result(SseDeserializer deserializer);
+
 @protected Theme sse_decode_theme(SseDeserializer deserializer);
 
 @protected ThemeDeepLinkDto sse_decode_theme_deep_link_dto(SseDeserializer deserializer);
@@ -666,6 +735,14 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected User sse_decode_user(SseDeserializer deserializer);
 
 @protected BigInt sse_decode_usize(SseDeserializer deserializer);
+
+@protected Workflow sse_decode_workflow(SseDeserializer deserializer);
+
+@protected WorkflowRun sse_decode_workflow_run(SseDeserializer deserializer);
+
+@protected WorkflowRunStatus sse_decode_workflow_run_status(SseDeserializer deserializer);
+
+@protected WorkflowStep sse_decode_workflow_step(SseDeserializer deserializer);
 
 @protected Workspace sse_decode_workspace(SseDeserializer deserializer);
 
@@ -771,7 +848,11 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected void sse_encode_box_autoadd_theme_deep_link_dto(ThemeDeepLinkDto self, SseSerializer serializer);
 
+@protected void sse_encode_box_autoadd_u_16(int self, SseSerializer serializer);
+
 @protected void sse_encode_box_autoadd_user(User self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_workflow(Workflow self, SseSerializer serializer);
 
 @protected void sse_encode_box_autoadd_workspace(Workspace self, SseSerializer serializer);
 
@@ -794,6 +875,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected void sse_encode_environment_with_variables(EnvironmentWithVariables self, SseSerializer serializer);
 
 @protected void sse_encode_export_format(ExportFormat self, SseSerializer serializer);
+
+@protected void sse_encode_extracted_value(ExtractedValue self, SseSerializer serializer);
 
 @protected void sse_encode_f_32(double self, SseSerializer serializer);
 
@@ -863,6 +946,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected void sse_encode_list_environment_with_variables(List<EnvironmentWithVariables> self, SseSerializer serializer);
 
+@protected void sse_encode_list_extracted_value(List<ExtractedValue> self, SseSerializer serializer);
+
 @protected void sse_encode_list_folder_node(List<FolderNode> self, SseSerializer serializer);
 
 @protected void sse_encode_list_graph_ql_arg(List<GraphQlArg> self, SseSerializer serializer);
@@ -891,9 +976,21 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected void sse_encode_list_script_test_result(List<ScriptTestResult> self, SseSerializer serializer);
 
+@protected void sse_encode_list_status_rule(List<StatusRule> self, SseSerializer serializer);
+
+@protected void sse_encode_list_step_extraction(List<StepExtraction> self, SseSerializer serializer);
+
+@protected void sse_encode_list_step_run_result(List<StepRunResult> self, SseSerializer serializer);
+
 @protected void sse_encode_list_theme(List<Theme> self, SseSerializer serializer);
 
 @protected void sse_encode_list_uploaded_file(List<UploadedFile> self, SseSerializer serializer);
+
+@protected void sse_encode_list_workflow(List<Workflow> self, SseSerializer serializer);
+
+@protected void sse_encode_list_workflow_run(List<WorkflowRun> self, SseSerializer serializer);
+
+@protected void sse_encode_list_workflow_step(List<WorkflowStep> self, SseSerializer serializer);
 
 @protected void sse_encode_list_workspace(List<Workspace> self, SseSerializer serializer);
 
@@ -927,6 +1024,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected void sse_encode_opt_box_autoadd_theme_deep_link_dto(ThemeDeepLinkDto? self, SseSerializer serializer);
 
+@protected void sse_encode_opt_box_autoadd_u_16(int? self, SseSerializer serializer);
+
 @protected void sse_encode_opt_box_autoadd_user(User? self, SseSerializer serializer);
 
 @protected void sse_encode_opt_box_autoadd_workspace(Workspace? self, SseSerializer serializer);
@@ -955,6 +1054,14 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected void sse_encode_script_test_result(ScriptTestResult self, SseSerializer serializer);
 
+@protected void sse_encode_status_rule(StatusRule self, SseSerializer serializer);
+
+@protected void sse_encode_step_action(StepAction self, SseSerializer serializer);
+
+@protected void sse_encode_step_extraction(StepExtraction self, SseSerializer serializer);
+
+@protected void sse_encode_step_run_result(StepRunResult self, SseSerializer serializer);
+
 @protected void sse_encode_theme(Theme self, SseSerializer serializer);
 
 @protected void sse_encode_theme_deep_link_dto(ThemeDeepLinkDto self, SseSerializer serializer);
@@ -982,6 +1089,14 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected void sse_encode_user(User self, SseSerializer serializer);
 
 @protected void sse_encode_usize(BigInt self, SseSerializer serializer);
+
+@protected void sse_encode_workflow(Workflow self, SseSerializer serializer);
+
+@protected void sse_encode_workflow_run(WorkflowRun self, SseSerializer serializer);
+
+@protected void sse_encode_workflow_run_status(WorkflowRunStatus self, SseSerializer serializer);
+
+@protected void sse_encode_workflow_step(WorkflowStep self, SseSerializer serializer);
 
 @protected void sse_encode_workspace(Workspace self, SseSerializer serializer);
 
