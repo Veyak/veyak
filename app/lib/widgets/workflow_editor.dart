@@ -220,13 +220,15 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
   }
 }
 
-Workflow _copyWorkflow(Workflow w, {List<WorkflowStep>? steps}) {
+Workflow _copyWorkflow(Workflow w,
+    {List<WorkflowStep>? steps, List<WorkflowNodePos>? layout}) {
   return Workflow(
     id: w.id,
     workspaceId: w.workspaceId,
     name: w.name,
     description: w.description,
     steps: steps ?? w.steps,
+    layout: layout ?? w.layout,
     createdAt: w.createdAt,
     updatedAt: w.updatedAt,
   );
@@ -473,7 +475,7 @@ String _statusLabel(int status) {
 // Graph view
 // ---------------------------------------------------------------------------
 
-class _WorkflowGraph extends StatelessWidget {
+class _WorkflowGraph extends StatefulWidget {
   final Workflow workflow;
   final WorkflowRun? run;
   final String? selectedId;
@@ -489,9 +491,77 @@ class _WorkflowGraph extends StatelessWidget {
   });
 
   @override
+  State<_WorkflowGraph> createState() => _WorkflowGraphState();
+}
+
+class _WorkflowGraphState extends State<_WorkflowGraph> {
+  final _viewController = TransformationController();
+
+  /// User-dragged node positions (step id → canvas top-left), in layout
+  /// coordinates. Seeded from `workflow.layout`; steps without an entry use
+  /// the automatic layered layout.
+  Map<String, Offset> _positions = {};
+  String? _draggingId;
+
+  @override
+  void initState() {
+    super.initState();
+    _positions = _fromModel(widget.workflow.layout);
+  }
+
+  @override
+  void didUpdateWidget(_WorkflowGraph old) {
+    super.didUpdateWidget(old);
+    if (old.workflow.id != widget.workflow.id ||
+        old.workflow.layout.length != widget.workflow.layout.length) {
+      _positions = _fromModel(widget.workflow.layout);
+    }
+  }
+
+  @override
+  void dispose() {
+    _viewController.dispose();
+    super.dispose();
+  }
+
+  static Map<String, Offset> _fromModel(List<WorkflowNodePos> layout) => {
+        for (final p in layout) p.stepId: Offset(p.x, p.y),
+      };
+
+  Future<void> _persistPositions() async {
+    setState(() => _draggingId = null);
+    final store = context.read<WorkflowStore>();
+    final wf = widget.workflow;
+    final stepIds = wf.steps.map((s) => s.id).toSet();
+    final layout = [
+      for (final e in _positions.entries)
+        if (stepIds.contains(e.key))
+          WorkflowNodePos(stepId: e.key, x: e.value.dx, y: e.value.dy),
+    ];
+    await store.save(_copyWorkflow(wf, layout: layout));
+  }
+
+  Future<void> _resetLayout() async {
+    setState(() => _positions = {});
+    await context
+        .read<WorkflowStore>()
+        .save(_copyWorkflow(widget.workflow, layout: const []));
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = context.studio;
+    final workflow = widget.workflow;
     final layout = _computeLayout(workflow);
+
+    // Manual positions override the automatic layout.
+    final nodes = <String, Rect>{
+      for (final e in layout.nodes.entries)
+        e.key: _positions[e.key] != null
+            ? Rect.fromLTWH(_positions[e.key]!.dx, _positions[e.key]!.dy,
+                e.value.width, e.value.height)
+            : e.value,
+    };
 
     return ClipRect(
       child: LayoutBuilder(
@@ -506,12 +576,13 @@ class _WorkflowGraph extends StatelessWidget {
           return Stack(
             children: [
               InteractiveViewer(
+                transformationController: _viewController,
                 constrained: false,
                 boundaryMargin: const EdgeInsets.all(240),
                 minScale: 0.3,
                 maxScale: 2.5,
                 child: GestureDetector(
-                  onTap: () => onSelect(null),
+                  onTap: () => widget.onSelect(null),
                   child: SizedBox(
                     width: canvasW,
                     height: canvasH,
@@ -526,29 +597,50 @@ class _WorkflowGraph extends StatelessWidget {
                           top: origin.dy,
                           child: CustomPaint(
                             size: Size(layout.width, layout.height),
-                            painter: _EdgePainter(layout: layout, t: t),
+                            painter:
+                                _EdgePainter(layout: layout, nodes: nodes, t: t),
                           ),
                         ),
                         Positioned.fromRect(
-                          rect: layout.nodes[_startId]!.shift(origin),
+                          rect: nodes[_startId]!.shift(origin),
                           child: const _StartNode(),
                         ),
                         for (var i = 0; i < workflow.steps.length; i++)
                           Positioned.fromRect(
-                            rect: layout.nodes[workflow.steps[i].id]!
-                                .shift(origin),
-                            child: _StepNode(
-                              step: workflow.steps[i],
-                              index: i,
-                              run: run,
-                              selected: workflow.steps[i].id == selectedId,
-                              request:
-                                  requestsById[workflow.steps[i].requestId],
-                              onTap: () => onSelect(workflow.steps[i].id),
+                            rect: nodes[workflow.steps[i].id]!.shift(origin),
+                            child: GestureDetector(
+                              onTap: () =>
+                                  widget.onSelect(workflow.steps[i].id),
+                              onPanStart: (_) => setState(
+                                  () => _draggingId = workflow.steps[i].id),
+                              onPanUpdate: (d) {
+                                final id = workflow.steps[i].id;
+                                final scale =
+                                    _viewController.value.getMaxScaleOnAxis();
+                                setState(() {
+                                  final base = _positions[id] ??
+                                      layout.nodes[id]!.topLeft;
+                                  _positions[id] = base + d.delta / scale;
+                                });
+                              },
+                              onPanEnd: (_) => _persistPositions(),
+                              onPanCancel: () =>
+                                  setState(() => _draggingId = null),
+                              child: _StepNode(
+                                step: workflow.steps[i],
+                                index: i,
+                                run: widget.run,
+                                selected:
+                                    workflow.steps[i].id == widget.selectedId,
+                                dragging:
+                                    _draggingId == workflow.steps[i].id,
+                                request: widget.requestsById[
+                                    workflow.steps[i].requestId],
+                              ),
                             ),
                           ),
                         Positioned.fromRect(
-                          rect: layout.nodes[_successId]!.shift(origin),
+                          rect: nodes[_successId]!.shift(origin),
                           child: const _TerminalNode(
                             icon: CupertinoIcons.checkmark_circle_fill,
                             label: 'Success',
@@ -557,7 +649,7 @@ class _WorkflowGraph extends StatelessWidget {
                         ),
                         if (layout.hasFailure)
                           Positioned.fromRect(
-                            rect: layout.nodes[_failureId]!.shift(origin),
+                            rect: nodes[_failureId]!.shift(origin),
                             child: const _TerminalNode(
                               icon: CupertinoIcons.xmark_circle_fill,
                               label: 'Failed',
@@ -574,6 +666,18 @@ class _WorkflowGraph extends StatelessWidget {
                 bottom: 12,
                 child: _GraphLegend(),
               ),
+              if (_positions.isNotEmpty)
+                Positioned(
+                  right: 12,
+                  top: 12,
+                  child: StudioButton(
+                    label: 'Reset layout',
+                    icon: CupertinoIcons.arrow_counterclockwise,
+                    kind: StudioButtonKind.ghost,
+                    compact: true,
+                    onPressed: _resetLayout,
+                  ),
+                ),
             ],
           );
         },
@@ -587,16 +691,16 @@ class _StepNode extends StatelessWidget {
   final int index;
   final WorkflowRun? run;
   final bool selected;
+  final bool dragging;
   final RequestItem? request;
-  final VoidCallback onTap;
 
   const _StepNode({
     required this.step,
     required this.index,
     required this.run,
     required this.selected,
+    required this.dragging,
     required this.request,
-    required this.onTap,
   });
 
   @override
@@ -609,24 +713,25 @@ class _StepNode extends StatelessWidget {
     if (stepRun != null) {
       border = stepRun.error != null
           ? t.error
-          : (stepRun.status != null && stepRun.status! < 400)
+          : (statusCode != null && statusCode < 400)
               ? t.success
               : t.warning;
     }
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: t.panel,
-          borderRadius: BorderRadius.circular(t.radiusMd),
-          border: Border.all(color: border, width: selected ? 1.6 : 1),
-          boxShadow: const [
-            BoxShadow(color: Color(0x55000000), blurRadius: 10),
-          ],
-        ),
-        child: Column(
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: t.panel,
+        borderRadius: BorderRadius.circular(t.radiusMd),
+        border: Border.all(color: border, width: selected ? 1.6 : 1),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0x55000000),
+            blurRadius: dragging ? 18 : 10,
+          ),
+        ],
+      ),
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -697,7 +802,6 @@ class _StepNode extends StatelessWidget {
             ),
           ],
         ),
-      ),
     );
   }
 }
@@ -873,15 +977,18 @@ class _GridPainter extends CustomPainter {
 
 class _EdgePainter extends CustomPainter {
   final _GraphLayout layout;
+
+  /// Resolved node rects (manual drag positions override the auto layout).
+  final Map<String, Rect> nodes;
   final StudioTheme t;
 
-  _EdgePainter({required this.layout, required this.t});
+  _EdgePainter({required this.layout, required this.nodes, required this.t});
 
   @override
   void paint(Canvas canvas, Size size) {
     for (final e in layout.edges) {
-      final sr = layout.nodes[e.from]!;
-      final tr = layout.nodes[e.to]!;
+      final sr = nodes[e.from]!;
+      final tr = nodes[e.to]!;
       final color = switch (e.kind) {
         _EdgeKind.fallback => t.textMuted,
         _EdgeKind.forward => t.textMuted,

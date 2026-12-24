@@ -392,6 +392,7 @@ class _WorkflowTileState extends State<_WorkflowTile> {
                               name: name.trim(),
                               description: w.description,
                               steps: w.steps,
+                              layout: w.layout,
                               createdAt: w.createdAt,
                               updatedAt: w.updatedAt,
                             ));

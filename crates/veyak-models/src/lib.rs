@@ -1292,8 +1292,22 @@ pub struct Workflow {
     pub description: String,
     #[serde(default)]
     pub steps: Vec<WorkflowStep>,
+    /// Manual node positions from the graph editor. Steps without an entry
+    /// use the automatic layered layout.
+    #[serde(default)]
+    pub layout: Vec<WorkflowNodePos>,
     pub created_at: String,
     pub updated_at: String,
+}
+
+/// A node's canvas position in the workflow graph editor.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "models.ts")]
+pub struct WorkflowNodePos {
+    pub step_id: String,
+    pub x: f64,
+    pub y: f64,
 }
 
 /// One step in a workflow: execute a saved request, extract variables from

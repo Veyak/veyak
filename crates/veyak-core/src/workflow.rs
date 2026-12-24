@@ -84,9 +84,25 @@ fn resolve_branch(
             "fail".to_string(),
             Branch::Fail(format!("Step '{}' failed with status {status}", step.name)),
         ),
-        Some(StepAction::Continue) | None => {
+        Some(StepAction::Continue) => {
             let _ = current;
             ("continue".to_string(), Branch::Next)
+        }
+        None => {
+            let _ = current;
+            if status >= 400 {
+                // No rule matched an error status: fail the run instead of
+                // silently continuing — a failed step must stop the flow.
+                (
+                    "fail".to_string(),
+                    Branch::Fail(format!(
+                        "Step '{}' got status {status} and no rule handles it",
+                        step.name
+                    )),
+                )
+            } else {
+                ("continue".to_string(), Branch::Next)
+            }
         }
     }
 }
@@ -309,6 +325,28 @@ mod tests {
     }
 
     #[test]
+    fn branch_unhandled_error_status_fails_the_run() {
+        let steps = vec![step("a", vec![]), step("b", vec![])];
+        // No rule matches a 500: the run must stop instead of continuing.
+        let (label, branch) = resolve_branch(&steps[0], 500, &steps, 0);
+        assert_eq!(label, "fail");
+        assert!(matches!(branch, Branch::Fail(_)));
+        // An explicit catch-all continue still wins over the default.
+        let steps = vec![
+            step(
+                "a",
+                vec![StatusRule {
+                    status: 0,
+                    action: StepAction::Continue,
+                }],
+            ),
+            step("b", vec![]),
+        ];
+        let (_, branch) = resolve_branch(&steps[0], 500, &steps, 0);
+        assert!(matches!(branch, Branch::Next));
+    }
+
+    #[test]
     fn branch_matches_exact_status_then_catch_all() {
         let steps = vec![
             step(
@@ -388,6 +426,7 @@ mod tests {
                     },
                 }],
             )],
+            layout: Default::default(),
             created_at: String::new(),
             updated_at: String::new(),
         };
@@ -406,6 +445,7 @@ mod tests {
             name: "w".into(),
             description: String::new(),
             steps: vec![s],
+            layout: Default::default(),
             created_at: String::new(),
             updated_at: String::new(),
         };

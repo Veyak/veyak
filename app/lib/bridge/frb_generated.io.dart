@@ -172,6 +172,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected double dco_decode_f_32(dynamic raw);
 
+@protected double dco_decode_f_64(dynamic raw);
+
 @protected Folder dco_decode_folder(dynamic raw);
 
 @protected FolderNode dco_decode_folder_node(dynamic raw);
@@ -280,6 +282,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected List<Workflow> dco_decode_list_workflow(dynamic raw);
 
+@protected List<WorkflowNodePos> dco_decode_list_workflow_node_pos(dynamic raw);
+
 @protected List<WorkflowRun> dco_decode_list_workflow_run(dynamic raw);
 
 @protected List<WorkflowStep> dco_decode_list_workflow_step(dynamic raw);
@@ -383,6 +387,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected BigInt dco_decode_usize(dynamic raw);
 
 @protected Workflow dco_decode_workflow(dynamic raw);
+
+@protected WorkflowNodePos dco_decode_workflow_node_pos(dynamic raw);
 
 @protected WorkflowRun dco_decode_workflow_run(dynamic raw);
 
@@ -526,6 +532,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected double sse_decode_f_32(SseDeserializer deserializer);
 
+@protected double sse_decode_f_64(SseDeserializer deserializer);
+
 @protected Folder sse_decode_folder(SseDeserializer deserializer);
 
 @protected FolderNode sse_decode_folder_node(SseDeserializer deserializer);
@@ -634,6 +642,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected List<Workflow> sse_decode_list_workflow(SseDeserializer deserializer);
 
+@protected List<WorkflowNodePos> sse_decode_list_workflow_node_pos(SseDeserializer deserializer);
+
 @protected List<WorkflowRun> sse_decode_list_workflow_run(SseDeserializer deserializer);
 
 @protected List<WorkflowStep> sse_decode_list_workflow_step(SseDeserializer deserializer);
@@ -737,6 +747,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected BigInt sse_decode_usize(SseDeserializer deserializer);
 
 @protected Workflow sse_decode_workflow(SseDeserializer deserializer);
+
+@protected WorkflowNodePos sse_decode_workflow_node_pos(SseDeserializer deserializer);
 
 @protected WorkflowRun sse_decode_workflow_run(SseDeserializer deserializer);
 
@@ -880,6 +892,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected void sse_encode_f_32(double self, SseSerializer serializer);
 
+@protected void sse_encode_f_64(double self, SseSerializer serializer);
+
 @protected void sse_encode_folder(Folder self, SseSerializer serializer);
 
 @protected void sse_encode_folder_node(FolderNode self, SseSerializer serializer);
@@ -988,6 +1002,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected void sse_encode_list_workflow(List<Workflow> self, SseSerializer serializer);
 
+@protected void sse_encode_list_workflow_node_pos(List<WorkflowNodePos> self, SseSerializer serializer);
+
 @protected void sse_encode_list_workflow_run(List<WorkflowRun> self, SseSerializer serializer);
 
 @protected void sse_encode_list_workflow_step(List<WorkflowStep> self, SseSerializer serializer);
@@ -1091,6 +1107,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected void sse_encode_usize(BigInt self, SseSerializer serializer);
 
 @protected void sse_encode_workflow(Workflow self, SseSerializer serializer);
+
+@protected void sse_encode_workflow_node_pos(WorkflowNodePos self, SseSerializer serializer);
 
 @protected void sse_encode_workflow_run(WorkflowRun self, SseSerializer serializer);
 
