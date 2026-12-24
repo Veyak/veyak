@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:provider/provider.dart';
 
 import '../bridge/models.dart';
@@ -6,14 +8,26 @@ import '../state/workspace_store.dart';
 import '../ui/studio_ui.dart';
 import '../utils/request_helpers.dart';
 
-/// Workflow editor — an ordered chain of request steps with status-code
+/// Workflow editor — a node graph of request steps with status-code
 /// branching and variable extraction between steps.
 ///
 /// Example: login → create pool → create volume → assign volume to user,
 /// where each step extracts values (token, pool id, volume id) from its
 /// response for later steps to use via `{{variable}}` interpolation.
-class WorkflowEditor extends StatelessWidget {
+///
+/// Edges are labeled with the status code they trigger on (`200`, `401`,
+/// `any`, `else`) and colored by action: muted = continue, secondary =
+/// goto, green = stop (success), red = fail. Back-edges (e.g. re-login on
+/// 401) dip below the nodes so loops are visible at a glance.
+class WorkflowEditor extends StatefulWidget {
   const WorkflowEditor({super.key});
+
+  @override
+  State<WorkflowEditor> createState() => _WorkflowEditorState();
+}
+
+class _WorkflowEditorState extends State<WorkflowEditor> {
+  String? _selectedStepId;
 
   @override
   Widget build(BuildContext context) {
@@ -30,10 +44,36 @@ class WorkflowEditor extends StatelessWidget {
       );
     }
 
+    // Index the collection tree so nodes can show the request's method
+    // badge and the side panel can show the request name.
+    final requestsById = <String, RequestItem>{};
+    final tree = ws.activeCollectionTree;
+    if (tree != null) {
+      void walk(List<FolderNode> nodes) {
+        for (final n in nodes) {
+          for (final r in n.requests) {
+            requestsById[requestId(r)] = r;
+          }
+          walk(n.children);
+        }
+      }
+
+      for (final r in tree.requests) {
+        requestsById[requestId(r)] = r;
+      }
+      walk(tree.folders);
+    }
+
+    // Derive (never mutate during build): selection may point at a
+    // deleted step.
+    final selected = workflow.steps
+        .where((s) => s.id == _selectedStepId)
+        .firstOrNull;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Header: name + run
+        // Header: name + actions
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
           child: Row(
@@ -59,6 +99,14 @@ class WorkflowEditor extends StatelessWidget {
                 ),
               ),
               StudioButton(
+                label: 'Add step',
+                icon: CupertinoIcons.add,
+                kind: StudioButtonKind.ghost,
+                onPressed: () =>
+                    _addStep(context, store, ws, workflow, requestsById),
+              ),
+              const SizedBox(width: 8),
+              StudioButton(
                 label: store.running ? 'Running…' : 'Run workflow',
                 icon: CupertinoIcons.play_fill,
                 kind: StudioButtonKind.primary,
@@ -71,48 +119,61 @@ class WorkflowEditor extends StatelessWidget {
           ),
         ),
         Container(height: 1, color: t.borderMuted),
-        // Steps + results
+        // Graph + side panel
         Expanded(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Steps
               Expanded(
-                flex: 3,
-                child: StudioScroll(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = 0; i < workflow.steps.length; i++) ...[
-                        _StepCard(
-                          step: workflow.steps[i],
-                          index: i,
-                          workflow: workflow,
-                          run: store.lastRun,
-                        ),
-                        if (i < workflow.steps.length - 1)
-                          Center(
-                            child: Icon(CupertinoIcons.arrow_down,
-                                size: 14, color: t.textMuted),
-                          ),
-                      ],
-                      const SizedBox(height: 8),
-                      StudioButton(
-                        label: 'Add step',
-                        icon: CupertinoIcons.add,
-                        kind: StudioButtonKind.ghost,
-                        onPressed: () => _addStep(context, store, ws, workflow),
+                child: workflow.steps.isEmpty
+                    ? StudioPlaceholder(
+                        icon: CupertinoIcons.square_grid_2x2,
+                        title: 'No steps yet',
+                        subtitle:
+                            'Add a request to start building the flow.',
+                      )
+                    : _WorkflowGraph(
+                        workflow: workflow,
+                        run: store.lastRun,
+                        selectedId: selected?.id,
+                        requestsById: requestsById,
+                        onSelect: (id) =>
+                            setState(() => _selectedStepId = id),
                       ),
-                    ],
-                  ),
-                ),
               ),
               Container(width: 1, color: t.borderMuted),
-              // Run results
-              Expanded(
-                flex: 2,
-                child: _RunResults(run: store.lastRun, running: store.running),
+              SizedBox(
+                width: 340,
+                child: Column(
+                  children: [
+                    Flexible(
+                      flex: 3,
+                      child: selected == null
+                          ? const StudioPlaceholder(
+                              icon: CupertinoIcons.cursor_rays,
+                              title: 'Select a step',
+                              subtitle:
+                                  'Click a node in the graph to edit its extraction and status rules.',
+                            )
+                          : StudioScroll(
+                              padding: const EdgeInsets.all(12),
+                              child: _StepDetails(
+                                step: selected,
+                                workflow: workflow,
+                                request: requestsById[selected.requestId],
+                              ),
+                            ),
+                    ),
+                    Container(height: 1, color: t.borderMuted),
+                    Flexible(
+                      flex: 2,
+                      child: _RunResults(
+                        run: store.lastRun,
+                        running: store.running,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -126,21 +187,9 @@ class WorkflowEditor extends StatelessWidget {
     WorkflowStore store,
     WorkspaceStore ws,
     Workflow workflow,
+    Map<String, RequestItem> requestsById,
   ) async {
-    // Pick a request from the active collection tree.
-    final requests = <RequestItem>[];
-    final tree = ws.activeCollectionTree;
-    if (tree != null) {
-      void walk(List<FolderNode> nodes) {
-        for (final n in nodes) {
-          requests.addAll(n.requests);
-          walk(n.children);
-        }
-      }
-
-      requests.addAll(tree.requests);
-      walk(tree.folders);
-    }
+    final requests = requestsById.values.toList();
     if (requests.isEmpty) {
       await showStudioConfirm(
         context,
@@ -157,15 +206,17 @@ class WorkflowEditor extends StatelessWidget {
       options: [for (final r in requests) (r, requestName(r))],
     );
     if (chosen == null) return;
+    final newId = DateTime.now().microsecondsSinceEpoch.toString();
     final steps = List<WorkflowStep>.from(workflow.steps)
       ..add(WorkflowStep(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        id: newId,
         name: requestName(chosen),
         requestId: requestId(chosen),
         extract: const [],
         onStatus: const [],
       ));
     await store.save(_copyWorkflow(workflow, steps: steps));
+    if (mounted) setState(() => _selectedStepId = newId);
   }
 }
 
@@ -181,26 +232,310 @@ Workflow _copyWorkflow(Workflow w, {List<WorkflowStep>? steps}) {
   );
 }
 
-class _StepCard extends StatelessWidget {
-  final WorkflowStep step;
-  final int index;
+// ---------------------------------------------------------------------------
+// Graph layout
+// ---------------------------------------------------------------------------
+
+enum _EdgeKind { fallback, forward, goto, stop, fail }
+
+class _GraphEdge {
+  final String from;
+  final String to;
+  final String label;
+  final _EdgeKind kind;
+  final bool isBack;
+  final int slot;
+
+  const _GraphEdge({
+    required this.from,
+    required this.to,
+    required this.label,
+    required this.kind,
+    required this.isBack,
+    required this.slot,
+  });
+}
+
+class _GraphLayout {
+  final Map<String, Rect> nodes;
+  final List<_GraphEdge> edges;
+  final double width;
+  final double height;
+  final bool hasSuccess;
+  final bool hasFailure;
+
+  const _GraphLayout({
+    required this.nodes,
+    required this.edges,
+    required this.width,
+    required this.height,
+    required this.hasSuccess,
+    required this.hasFailure,
+  });
+}
+
+const _nodeW = 190.0;
+const _nodeH = 64.0;
+const _termW = 120.0;
+const _termH = 44.0;
+const _hGap = 110.0;
+const _vGap = 30.0;
+const _pad = 40.0;
+
+const _successId = '__success__';
+const _failureId = '__failure__';
+
+/// Layered layout: layer 0 is the first step; forward edges (default chain
+/// and forward gotos) push targets one layer right. Back-edges and
+/// self-loops don't affect layering — they're drawn dipping below.
+_GraphLayout _computeLayout(Workflow wf) {
+  final steps = wf.steps;
+  final idx = <String, int>{
+    for (var i = 0; i < steps.length; i++) steps[i].id: i,
+  };
+
+  // Single pass in step order is enough: forward edges always target a
+  // higher index, so a source's layer is final by the time it's processed.
+  final layer = <String, int>{};
+  for (var i = 0; i < steps.length; i++) {
+    final id = steps[i].id;
+    layer[id] ??= 0;
+    void bump(String target) {
+      final ti = idx[target];
+      if (ti == null || ti <= i) return;
+      final l = layer[id]! + 1;
+      if ((layer[target] ?? -1) < l) layer[target] = l;
+    }
+
+    if (i + 1 < steps.length) bump(steps[i + 1].id);
+    for (final r in steps[i].onStatus) {
+      switch (r.action) {
+        case StepAction_Goto(stepId: final target):
+          bump(target);
+        case StepAction_Continue():
+          if (i + 1 < steps.length) bump(steps[i + 1].id);
+        case StepAction_Stop():
+        case StepAction_Fail():
+          break;
+      }
+    }
+  }
+
+  var maxLayer = 0;
+  layer.forEach((_, l) {
+    if (l > maxLayer) maxLayer = l;
+  });
+
+  // Terminal nodes: success is always shown (the flow's end); failure only
+  // when a fail rule references it.
+  var hasFailure = false;
+  for (final s in steps) {
+    for (final r in s.onStatus) {
+      if (r.action is StepAction_Fail) hasFailure = true;
+    }
+  }
+  const hasSuccess = true;
+  final successLayer = maxLayer + 1;
+  var failLayer = maxLayer + 1;
+  for (var i = 0; i < steps.length; i++) {
+    for (final r in steps[i].onStatus) {
+      if (r.action is StepAction_Fail && layer[steps[i].id]! + 1 > failLayer) {
+        failLayer = layer[steps[i].id]! + 1;
+      }
+    }
+  }
+  if (hasFailure && failLayer == successLayer) {
+    // Share the layer; the two terminals stack vertically.
+  }
+
+  final byLayer = <int, List<String>>{};
+  layer.forEach((id, l) => byLayer.putIfAbsent(l, () => []).add(id));
+  for (final e in byLayer.entries) {
+    e.value.sort((a, b) => idx[a]!.compareTo(idx[b]!));
+  }
+  byLayer.putIfAbsent(successLayer, () => []).add(_successId);
+  if (hasFailure) byLayer.putIfAbsent(failLayer, () => []).add(_failureId);
+
+  final maxSlots =
+      byLayer.values.map((l) => l.length).fold(0, math.max);
+  final contentH = maxSlots * _nodeH + (maxSlots - 1) * _vGap;
+
+  final rects = <String, Rect>{};
+  var maxL = 0;
+  byLayer.forEach((l, ids) {
+    if (l > maxL) maxL = l;
+    final h = ids.length * _nodeH + (ids.length - 1) * _vGap;
+    var y = _pad + (contentH - h) / 2;
+    for (final id in ids) {
+      final isTerm = id == _successId || id == _failureId;
+      final w = isTerm ? _termW : _nodeW;
+      final hh = isTerm ? _termH : _nodeH;
+      rects[id] = Rect.fromLTWH(
+        _pad + l * (_nodeW + _hGap),
+        y + (_nodeH - hh) / 2,
+        w,
+        hh,
+      );
+      y += _nodeH + _vGap;
+    }
+  });
+
+  final width = _pad * 2 + maxL * (_nodeW + _hGap) + _nodeW;
+  final height = _pad * 2 + contentH;
+
+  // Edges. Slots de-overlap parallel edges between the same node pair.
+  final edges = <_GraphEdge>[];
+  final slotCount = <String, int>{};
+  void addEdge(String from, String to, String label, _EdgeKind kind,
+      bool isBack) {
+    final key = '$from->$to';
+    final slot = slotCount[key] ?? 0;
+    slotCount[key] = slot + 1;
+    edges.add(_GraphEdge(
+        from: from, to: to, label: label, kind: kind, isBack: isBack,
+        slot: slot));
+  }
+
+  for (var i = 0; i < steps.length; i++) {
+    final s = steps[i];
+    final defaultTarget =
+        i + 1 < steps.length ? steps[i + 1].id : _successId;
+    addEdge(s.id, defaultTarget, s.onStatus.isEmpty ? '' : 'else',
+        _EdgeKind.fallback, false);
+    for (final r in s.onStatus) {
+      final label = r.status == 0 ? 'any' : '${r.status}';
+      switch (r.action) {
+        case StepAction_Continue():
+          addEdge(s.id, defaultTarget, label, _EdgeKind.forward, false);
+        case StepAction_Goto(stepId: final target):
+          final ti = idx[target];
+          if (ti == null) break;
+          addEdge(s.id, target, label, _EdgeKind.goto, ti <= i);
+        case StepAction_Stop():
+          addEdge(s.id, _successId, label, _EdgeKind.stop, false);
+        case StepAction_Fail():
+          addEdge(s.id, _failureId, label, _EdgeKind.fail, false);
+      }
+    }
+  }
+
+  return _GraphLayout(
+    nodes: rects,
+    edges: edges,
+    width: width,
+    height: height,
+    hasSuccess: hasSuccess,
+    hasFailure: hasFailure,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Graph view
+// ---------------------------------------------------------------------------
+
+class _WorkflowGraph extends StatelessWidget {
   final Workflow workflow;
   final WorkflowRun? run;
+  final String? selectedId;
+  final ValueChanged<String?> onSelect;
+  final Map<String, RequestItem> requestsById;
 
-  const _StepCard({
-    required this.step,
-    required this.index,
+  const _WorkflowGraph({
     required this.workflow,
     required this.run,
+    required this.selectedId,
+    required this.onSelect,
+    required this.requestsById,
   });
 
   @override
   Widget build(BuildContext context) {
     final t = context.studio;
-    final store = context.read<WorkflowStore>();
-    final stepRun = run?.steps.where((s) => s.stepId == step.id).firstOrNull;
+    final layout = _computeLayout(workflow);
 
-    Color border = t.borderMuted;
+    return ClipRect(
+      child: InteractiveViewer(
+        constrained: false,
+        boundaryMargin: const EdgeInsets.all(240),
+        minScale: 0.3,
+        maxScale: 2.5,
+        child: GestureDetector(
+          onTap: () => onSelect(null),
+          child: SizedBox(
+            width: layout.width,
+            height: layout.height,
+            child: Stack(
+              children: [
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  child: CustomPaint(
+                    size: Size(layout.width, layout.height),
+                    painter: _EdgePainter(layout: layout, t: t),
+                  ),
+                ),
+                for (var i = 0; i < workflow.steps.length; i++)
+                  Positioned.fromRect(
+                    rect: layout.nodes[workflow.steps[i].id]!,
+                    child: _StepNode(
+                      step: workflow.steps[i],
+                      index: i,
+                      run: run,
+                      selected: workflow.steps[i].id == selectedId,
+                      request: requestsById[workflow.steps[i].requestId],
+                      onTap: () => onSelect(workflow.steps[i].id),
+                    ),
+                  ),
+                Positioned.fromRect(
+                  rect: layout.nodes[_successId]!,
+                  child: const _TerminalNode(
+                    icon: CupertinoIcons.checkmark_circle_fill,
+                    label: 'Success',
+                    isError: false,
+                  ),
+                ),
+                if (layout.hasFailure)
+                  Positioned.fromRect(
+                    rect: layout.nodes[_failureId]!,
+                    child: const _TerminalNode(
+                      icon: CupertinoIcons.xmark_circle_fill,
+                      label: 'Failed',
+                      isError: true,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StepNode extends StatelessWidget {
+  final WorkflowStep step;
+  final int index;
+  final WorkflowRun? run;
+  final bool selected;
+  final RequestItem? request;
+  final VoidCallback onTap;
+
+  const _StepNode({
+    required this.step,
+    required this.index,
+    required this.run,
+    required this.selected,
+    required this.request,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.studio;
+    final stepRun = run?.steps.where((s) => s.stepId == step.id).firstOrNull;
+    final statusCode = stepRun?.status;
+
+    var border = selected ? t.primary : t.borderMuted;
     if (stepRun != null) {
       border = stepRun.error != null
           ? t.error
@@ -209,78 +544,342 @@ class _StepCard extends StatelessWidget {
               : t.warning;
     }
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 4),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: t.panel,
-        borderRadius: BorderRadius.circular(t.radiusMd),
-        border: Border.all(color: border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 20,
-                height: 20,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: t.primary.withAlpha(28),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  '${index + 1}',
-                  style: TextStyle(
-                    color: t.primary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: t.panel,
+          borderRadius: BorderRadius.circular(t.radiusMd),
+          border: Border.all(color: border, width: selected ? 1.6 : 1),
+          boxShadow: const [
+            BoxShadow(color: Color(0x55000000), blurRadius: 10),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Row(
+              children: [
+                if (request != null)
+                  MethodBadge(label: requestBadgeLabel(request!))
+                else
+                  Container(
+                    width: 18,
+                    height: 18,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: t.primary.withAlpha(28),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Text(
+                      '${index + 1}',
+                      style: TextStyle(
+                        color: t.primary,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    step.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: t.textPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  step.name,
-                  style: TextStyle(
-                    color: t.textPrimary,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
+                if (statusCode != null)
+                  Text(
+                    '$statusCode',
+                    style: TextStyle(
+                      color: statusCode < 400 ? t.success : t.error,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: 'monospace',
+                    ),
                   ),
-                ),
-              ),
-              if (stepRun?.status != null)
-                MethodBadge(label: '${stepRun!.status}', filled: true),
-              StudioIconButton(
-                icon: CupertinoIcons.trash,
-                tooltip: 'Remove step',
-                onTap: () async {
-                  final steps = List<WorkflowStep>.from(workflow.steps)
-                    ..removeWhere((s) => s.id == step.id);
-                  await store.save(_copyWorkflow(workflow, steps: steps));
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          // Extraction rules
-          _ExtractionEditor(step: step, workflow: workflow),
-          const SizedBox(height: 6),
-          // Status rules
-          _StatusRuleEditor(step: step, workflow: workflow),
-          if (stepRun?.error != null) ...[
-            const SizedBox(height: 6),
+              ],
+            ),
+            const SizedBox(height: 4),
             Text(
-              stepRun!.error!,
-              style: TextStyle(color: t.error, fontSize: 11),
+              '${step.extract.length} extract · ${step.onStatus.length} rules',
+              style: TextStyle(color: t.textMuted, fontSize: 10),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TerminalNode extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool isError;
+
+  const _TerminalNode({
+    required this.icon,
+    required this.label,
+    required this.isError,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.studio;
+    final color = isError ? t.error : t.success;
+    return Container(
+      decoration: BoxDecoration(
+        color: t.panel,
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: color.withAlpha(140)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ],
       ),
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// Edge painter
+// ---------------------------------------------------------------------------
+
+class _EdgePainter extends CustomPainter {
+  final _GraphLayout layout;
+  final StudioTheme t;
+
+  _EdgePainter({required this.layout, required this.t});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final e in layout.edges) {
+      final sr = layout.nodes[e.from]!;
+      final tr = layout.nodes[e.to]!;
+      final color = switch (e.kind) {
+        _EdgeKind.fallback => t.textMuted.withAlpha(120),
+        _EdgeKind.forward => t.textMuted,
+        _EdgeKind.goto => t.secondary,
+        _EdgeKind.stop => t.success,
+        _EdgeKind.fail => t.error,
+      };
+
+      late final Offset p0, p1, c1, c2;
+      if (e.from == e.to) {
+        // Self-loop: arc out of the node's right side and back in.
+        p0 = Offset(sr.right, sr.top + sr.height * 0.32);
+        p1 = Offset(sr.right, sr.top + sr.height * 0.68);
+        c1 = Offset(sr.right + 46, sr.top - 8);
+        c2 = Offset(sr.right + 46, sr.bottom + 8);
+      } else if (e.isBack) {
+        // Back-edge: dip below the nodes so loops read clearly.
+        final dip = 36.0 + e.slot * 16.0;
+        p0 = Offset(sr.center.dx, sr.bottom);
+        p1 = Offset(tr.center.dx, tr.bottom);
+        c1 = Offset(p0.dx, p0.dy + dip);
+        c2 = Offset(p1.dx, p1.dy + dip);
+      } else {
+        final off = e.slot * 16.0;
+        p0 = Offset(sr.right, sr.center.dy + off * 0.4);
+        p1 = Offset(tr.left, tr.center.dy + off * 0.4);
+        final dx = math.max(36.0, (p1.dx - p0.dx) / 2);
+        c1 = Offset(p0.dx + dx, p0.dy + off);
+        c2 = Offset(p1.dx - dx, p1.dy + off);
+      }
+
+      final path = Path()
+        ..moveTo(p0.dx, p0.dy)
+        ..cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, p1.dx, p1.dy);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4
+          ..strokeCap = StrokeCap.round,
+      );
+
+      // Arrowhead at the target, aligned with the end tangent.
+      final angle = math.atan2(p1.dy - c2.dy, p1.dx - c2.dx);
+      _drawArrow(canvas, p1, angle, color);
+
+      // Status-code chip at the curve midpoint.
+      if (e.label.isNotEmpty) {
+        final mid = _cubic(p0, c1, c2, p1, 0.5);
+        _drawLabel(canvas, mid, e.label, color);
+      }
+    }
+  }
+
+  void _drawArrow(Canvas canvas, Offset tip, double angle, Color color) {
+    const s = 7.0;
+    final a1 = angle - 0.42;
+    final a2 = angle + 0.42;
+    final path = Path()
+      ..moveTo(tip.dx, tip.dy)
+      ..lineTo(tip.dx - s * math.cos(a1), tip.dy - s * math.sin(a1))
+      ..lineTo(tip.dx - s * math.cos(a2), tip.dy - s * math.sin(a2))
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  void _drawLabel(Canvas canvas, Offset at, String label, Color color) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: TextStyle(
+          color: color,
+          fontSize: 9.5,
+          fontWeight: FontWeight.w700,
+          fontFamily: 'monospace',
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final rect = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+          center: at, width: tp.width + 10, height: tp.height + 6),
+      const Radius.circular(5),
+    );
+    canvas.drawRRect(rect, Paint()..color = t.panel);
+    canvas.drawRRect(
+      rect,
+      Paint()
+        ..color = color.withAlpha(110)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+    tp.paint(canvas, Offset(at.dx - tp.width / 2, at.dy - tp.height / 2));
+  }
+
+  static Offset _cubic(Offset p0, Offset c1, Offset c2, Offset p1, double t) {
+    final u = 1 - t;
+    return Offset(
+      u * u * u * p0.dx +
+          3 * u * u * t * c1.dx +
+          3 * u * t * t * c2.dx +
+          t * t * t * p1.dx,
+      u * u * u * p0.dy +
+          3 * u * u * t * c1.dy +
+          3 * u * t * t * c2.dy +
+          t * t * t * p1.dy,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_EdgePainter oldDelegate) => true;
+}
+
+// ---------------------------------------------------------------------------
+// Side panel: selected step details
+// ---------------------------------------------------------------------------
+
+class _StepDetails extends StatelessWidget {
+  final WorkflowStep step;
+  final Workflow workflow;
+  final RequestItem? request;
+
+  const _StepDetails({
+    required this.step,
+    required this.workflow,
+    required this.request,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.studio;
+    final store = context.read<WorkflowStore>();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                step.name,
+                style: TextStyle(
+                  color: t.textPrimary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            StudioIconButton(
+              icon: CupertinoIcons.pencil,
+              tooltip: 'Rename step',
+              size: 22,
+              onTap: () async {
+                final name = await showStudioPrompt(
+                  context,
+                  title: 'Rename step',
+                  initial: step.name,
+                );
+                if (name == null || name.trim().isEmpty) return;
+                final steps = [
+                  for (final s in workflow.steps)
+                    s.id == step.id
+                        ? WorkflowStep(
+                            id: s.id,
+                            name: name.trim(),
+                            requestId: s.requestId,
+                            extract: s.extract,
+                            onStatus: s.onStatus,
+                          )
+                        : s,
+                ];
+                await store.save(_copyWorkflow(workflow, steps: steps));
+              },
+            ),
+            StudioIconButton(
+              icon: CupertinoIcons.trash,
+              tooltip: 'Remove step',
+              size: 22,
+              color: t.error,
+              onTap: () async {
+                final steps = List<WorkflowStep>.from(workflow.steps)
+                  ..removeWhere((s) => s.id == step.id);
+                await store.save(_copyWorkflow(workflow, steps: steps));
+              },
+            ),
+          ],
+        ),
+        Text(
+          request != null
+              ? 'Request: ${requestName(request!)}'
+              : 'Request: ${step.requestId} (missing)',
+          style: TextStyle(color: t.textMuted, fontSize: 11),
+        ),
+        const SizedBox(height: 10),
+        _ExtractionEditor(step: step, workflow: workflow),
+        const SizedBox(height: 8),
+        _StatusRuleEditor(step: step, workflow: workflow),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Extraction + status rule editors
+// ---------------------------------------------------------------------------
 
 class _ExtractionEditor extends StatelessWidget {
   final WorkflowStep step;
