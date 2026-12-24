@@ -1,7 +1,8 @@
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use serde::{Serialize, de::DeserializeOwned};
-use veyak_error::AppResult;
+use veyak_error::{AppError, AppResult};
 use veyak_models::{
     ActiveState, AppSettings, HttpMethod, RequestItem, Theme, ThemeSyntax, ThemeTokens, ThemeUI,
     ThemeVariant, Workspace, default_schema,
@@ -15,6 +16,11 @@ pub struct DataDir {
 impl DataDir {
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    /// Wrap an existing root without seeding defaults (tests, tooling).
+    pub fn at(root: PathBuf) -> Self {
+        Self { root }
     }
 
     // -- Convenience path builders ------------------------------------------
@@ -110,13 +116,25 @@ impl DataDir {
     }
 
     /// Per-workspace directory holding recorded workflow runs:
-    /// `<data>/workspaces/<ws>/workflow_runs/<run_id>.yaml`.
+    /// `<data>/workspaces/<ws>/workflow_runs/<workflow_id>/<run_id>.yaml`.
+    /// Runs written before the per-workflow layout lived flat in this
+    /// directory — readers check both locations.
     pub fn workflow_runs_dir(&self, workspace_id: &str) -> PathBuf {
         self.workspace_dir(workspace_id).join("workflow_runs")
     }
 
-    pub fn workflow_run_path(&self, workspace_id: &str, run_id: &str) -> PathBuf {
-        self.workflow_runs_dir(workspace_id)
+    /// Per-workflow run directory: `workflow_runs/<workflow_id>/`.
+    pub fn workflow_run_dir(&self, workspace_id: &str, workflow_id: &str) -> PathBuf {
+        self.workflow_runs_dir(workspace_id).join(workflow_id)
+    }
+
+    pub fn workflow_run_path(
+        &self,
+        workspace_id: &str,
+        workflow_id: &str,
+        run_id: &str,
+    ) -> PathBuf {
+        self.workflow_run_dir(workspace_id, workflow_id)
             .join(format!("{run_id}.yaml"))
     }
 
@@ -130,6 +148,41 @@ impl DataDir {
 }
 
 // ---------------------------------------------------------------------------
+// ID validation — every id that comes from outside (UI, MCP, deep links)
+// ---------------------------------------------------------------------------
+
+/// Validates an id used in a filesystem path. Accepts only
+/// `^[A-Za-z0-9_-]{1,128}$` — anything else (path separators, `..`, null
+/// bytes, empty, overlong) is rejected with a clear error.
+pub fn validate_id(id: &str) -> AppResult<()> {
+    let ok = !id.is_empty()
+        && id.len() <= 128
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+    if ok {
+        Ok(())
+    } else {
+        Err(AppError::Invalid(format!(
+            "invalid id {id:?}: ids must match ^[A-Za-z0-9_-]{{1,128}}$"
+        )))
+    }
+}
+
+/// Defense in depth: assert that a joined path still resolves under the
+/// data root. Call after building a path from validated ids.
+pub fn ensure_within_root(root: &Path, path: &Path) -> AppResult<()> {
+    if path.starts_with(root) {
+        Ok(())
+    } else {
+        Err(AppError::Invalid(format!(
+            "path escapes the data directory: {}",
+            path.display()
+        )))
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Generic YAML read/write helpers
 // ---------------------------------------------------------------------------
 
@@ -139,13 +192,30 @@ pub fn read_yaml<T: DeserializeOwned>(path: &Path) -> AppResult<T> {
     Ok(value)
 }
 
+/// Atomic write: serialize first (a serialization error never touches the
+/// existing file), write to a temp file in the same directory, fsync, then
+/// rename over the target. A crash mid-write leaves the old file intact.
 pub fn write_yaml<T: Serialize>(path: &Path, value: &T) -> AppResult<()> {
+    let yaml = serde_yaml::to_string(value)?;
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let yaml = serde_yaml::to_string(value)?;
-    std::fs::write(path, yaml)?;
-    Ok(())
+    let file_name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("data.yaml");
+    let tmp = path.with_file_name(format!(".{file_name}.tmp-{}", std::process::id()));
+    let write_result = (|| -> AppResult<()> {
+        let mut file = std::fs::File::create(&tmp)?;
+        file.write_all(yaml.as_bytes())?;
+        file.sync_all()?;
+        std::fs::rename(&tmp, path)?;
+        Ok(())
+    })();
+    if write_result.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    write_result
 }
 
 /// Read a YAML file or return a default value if it doesn't exist.
@@ -360,10 +430,8 @@ fn migrate_request_http_type(dd: &DataDir) {
 
                             // 4. Save back to disk if any migrations (WS or missing type tag) were applied.
                             // Serializing `RequestItem` will automatically write the `type: http` key.
-                            if needs_save {
-                                if write_yaml(&path, &request_item).is_ok() {
-                                    updated += 1;
-                                }
+                            if needs_save && write_yaml(&path, &request_item).is_ok() {
+                                updated += 1;
                             }
                         }
                     }

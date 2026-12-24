@@ -255,7 +255,7 @@ pub async fn grpc_send_message(
         .stream_manager
         .send_message(&connection_id, &message)
         .await
-        .map_err(|e| veyak_error::AppError::GrpcError(e))?;
+        .map_err(veyak_error::AppError::GrpcError)?;
 
     let timestamp = chrono::Utc::now().to_rfc3339();
     state.events.send(

@@ -74,6 +74,7 @@ class _SettingsModalState extends State<SettingsModal> {
       timeoutMs:
           BigInt.from(int.tryParse(_timeoutMs.text) ?? cur.timeoutMs.toInt()),
       userAgent: _userAgent.text,
+      workflowRunRetention: cur.workflowRunRetention,
       proxyUrl: _proxyUrl.text.trim().isEmpty ? null : _proxyUrl.text.trim(),
       font: FontSettings(
         appFontFamily: cur.font.appFontFamily,
@@ -808,6 +809,7 @@ class _McpSectionState extends State<_McpSection> {
       timeoutMs: cur.timeoutMs,
       userAgent: cur.userAgent,
       proxyUrl: cur.proxyUrl,
+      workflowRunRetention: cur.workflowRunRetention,
       font: cur.font,
       mcp: McpSettings(
         enabled: enabled ?? cur.mcp.enabled,

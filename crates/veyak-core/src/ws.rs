@@ -71,7 +71,7 @@ fn build_ws_client(setting: &AppSettings) -> AppResult<Connector> {
 }
 
 fn check_is_secure_ws(url: String) -> bool {
-    return url.starts_with("wss");
+    url.starts_with("wss")
 }
 // -----------------------------------------------------------------------
 // Connect

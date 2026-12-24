@@ -16,6 +16,12 @@ part 'veyak_models.freezed.dart';
 
             Future<String>  defaultSchema() => RustLib.instance.api.veyakModelsDefaultSchema();
 
+/// Variable names matching this pattern are treated as secrets:
+/// `(?i)(token|secret|password|passwd|authorization|api[-_]?key|cookie|bearer)`.
+/// Implemented without a regex dependency: lowercase, strip `-`/`_`, then
+/// substring-match — equivalent semantics.
+Future<bool>  isSecretVariableName({required String name }) => RustLib.instance.api.veyakModelsIsSecretVariableName(name: name);
+
             
                 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ApiResponse>>
                 abstract class ApiResponse implements RustOpaqueInterface {
@@ -330,8 +336,10 @@ final String userAgent;
 final String? proxyUrl;
 final FontSettings font;
 final McpSettings mcp;
+/// How many runs to keep per workflow; older runs are pruned.
+final int workflowRunRetention;
 
-                const AppSettings({required this.followRedirects ,required this.maxRedirects ,required this.verifySslCertificates ,required this.timeoutMs ,required this.userAgent ,this.proxyUrl ,required this.font ,required this.mcp ,});
+                const AppSettings({required this.followRedirects ,required this.maxRedirects ,required this.verifySslCertificates ,required this.timeoutMs ,required this.userAgent ,this.proxyUrl ,required this.font ,required this.mcp ,required this.workflowRunRetention ,});
 
                 static Future<AppSettings>  default_()=>RustLib.instance.api.veyakModelsAppSettingsDefault();
 
@@ -340,7 +348,7 @@ final McpSettings mcp;
 
 
         @override
-        int get hashCode => followRedirects.hashCode^maxRedirects.hashCode^verifySslCertificates.hashCode^timeoutMs.hashCode^userAgent.hashCode^proxyUrl.hashCode^font.hashCode^mcp.hashCode;
+        int get hashCode => followRedirects.hashCode^maxRedirects.hashCode^verifySslCertificates.hashCode^timeoutMs.hashCode^userAgent.hashCode^proxyUrl.hashCode^font.hashCode^mcp.hashCode^workflowRunRetention.hashCode;
 
 
 
@@ -349,7 +357,7 @@ final McpSettings mcp;
             identical(this, other) ||
             other is AppSettings &&
                 runtimeType == other.runtimeType
-                && followRedirects == other.followRedirects&& maxRedirects == other.maxRedirects&& verifySslCertificates == other.verifySslCertificates&& timeoutMs == other.timeoutMs&& userAgent == other.userAgent&& proxyUrl == other.proxyUrl&& font == other.font&& mcp == other.mcp;
+                && followRedirects == other.followRedirects&& maxRedirects == other.maxRedirects&& verifySslCertificates == other.verifySslCertificates&& timeoutMs == other.timeoutMs&& userAgent == other.userAgent&& proxyUrl == other.proxyUrl&& font == other.font&& mcp == other.mcp&& workflowRunRetention == other.workflowRunRetention;
 
             }
 
@@ -678,15 +686,19 @@ veyak,
 class ExtractedValue  {
                 final String name;
 final String value;
+/// Set by the engine when the extraction rule was marked secret or the
+/// name matches [`is_secret_variable_name`]. Persisted runs mask the
+/// value as `***`.
+final bool secret;
 
-                const ExtractedValue({required this.name ,required this.value ,});
+                const ExtractedValue({required this.name ,required this.value ,required this.secret ,});
 
 
 
 
 
         @override
-        int get hashCode => name.hashCode^value.hashCode;
+        int get hashCode => name.hashCode^value.hashCode^secret.hashCode;
 
 
 
@@ -695,7 +707,7 @@ final String value;
             identical(this, other) ||
             other is ExtractedValue &&
                 runtimeType == other.runtimeType
-                && name == other.name&& value == other.value;
+                && name == other.name&& value == other.value&& secret == other.secret;
 
             }
 
@@ -1391,15 +1403,19 @@ class StepExtraction  {
 final String from;
 /// Workflow variable name, usable as `{{name}}` in later steps.
 final String to;
+/// Mark the extracted value as a secret: it is masked (`***`) in
+/// persisted runs and API output. Names matching the built-in secret
+/// pattern are always masked regardless of this flag.
+final bool secret;
 
-                const StepExtraction({required this.from ,required this.to ,});
+                const StepExtraction({required this.from ,required this.to ,required this.secret ,});
 
 
 
 
 
         @override
-        int get hashCode => from.hashCode^to.hashCode;
+        int get hashCode => from.hashCode^to.hashCode^secret.hashCode;
 
 
 
@@ -1408,7 +1424,7 @@ final String to;
             identical(this, other) ||
             other is StepExtraction &&
                 runtimeType == other.runtimeType
-                && from == other.from&& to == other.to;
+                && from == other.from&& to == other.to&& secret == other.secret;
 
             }
 

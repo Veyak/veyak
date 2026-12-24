@@ -88,7 +88,7 @@ fn build_ws_client(setting: &AppSettings) -> AppResult<Connector> {
 }
 
 fn check_is_secure_ws(url: String) -> bool {
-    return url.starts_with("wss");
+    url.starts_with("wss")
 }
 
 /// Upgrade a `ws://` or `http://` URL to the appropriate WebSocket scheme.
@@ -202,15 +202,7 @@ pub async fn start_subscription(
     if let Some(vars) = variables {
         payload["variables"] = vars;
     }
-    let resolved_op = if let Some(op) = operation_name {
-        if !op.trim().is_empty() {
-            Some(op)
-        } else {
-            None
-        }
-    } else {
-        None
-    };
+    let resolved_op = operation_name.filter(|op| !op.trim().is_empty());
 
     let _ = resolved_op.or_else(|| {
         let ops = crate::client::extract_operation_names(query);

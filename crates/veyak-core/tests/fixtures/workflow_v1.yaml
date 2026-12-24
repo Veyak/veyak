@@ -1,0 +1,28 @@
+# Workflow as written by the first Workflows release (v0.9.x): no `layout`,
+# no `secret` on extractions, no inputs/conditions/assertions/teardown.
+# serde_yaml writes enum struct variants as !tags with snake_case fields.
+# Must keep loading unchanged forever — new fields are all serde defaults.
+id: wf-login-pool
+workspaceId: default-workspace
+name: Login then create pool
+description: ''
+steps:
+  - id: s1
+    name: Login
+    requestId: req-login
+    extract:
+      - from: body.token
+        to: token
+    onStatus: []
+  - id: s2
+    name: Create pool
+    requestId: req-create-pool
+    extract: []
+    onStatus:
+      - status: 401
+        action: !goto
+          step_id: s1
+      - status: 0
+        action: continue
+createdAt: '2026-12-23T10:00:00Z'
+updatedAt: '2026-12-23T10:00:00Z'

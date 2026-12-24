@@ -599,6 +599,13 @@ pub struct AppSettings {
     pub font: FontSettings,
     #[serde(default)]
     pub mcp: McpSettings,
+    /// How many runs to keep per workflow; older runs are pruned.
+    #[serde(default = "default_workflow_run_retention")]
+    pub workflow_run_retention: u32,
+}
+
+fn default_workflow_run_retention() -> u32 {
+    50
 }
 
 impl Default for AppSettings {
@@ -612,6 +619,7 @@ impl Default for AppSettings {
             proxy_url: None,
             font: FontSettings::default(),
             mcp: McpSettings::default(),
+            workflow_run_retention: default_workflow_run_retention(),
         }
     }
 }
@@ -687,18 +695,13 @@ impl Default for ThemeUI {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "models.ts")]
 pub enum ThemeVariant {
+    #[default]
     Dark,
     Light,
-}
-
-impl Default for ThemeVariant {
-    fn default() -> Self {
-        Self::Dark
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -740,21 +743,12 @@ impl Default for ThemeSyntax {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default, TS)]
 #[serde(default, rename_all = "camelCase")]
 #[ts(export, export_to = "models.ts")]
 pub struct ThemeTokens {
     pub ui: ThemeUI,
     pub syntax: ThemeSyntax,
-}
-
-impl Default for ThemeTokens {
-    fn default() -> Self {
-        Self {
-            ui: ThemeUI::default(),
-            syntax: ThemeSyntax::default(),
-        }
-    }
 }
 
 pub fn default_schema() -> String {
@@ -860,7 +854,7 @@ pub struct PluginRecord {
 // Active app state (last-selected workspace / environment / theme)
 // ---------------------------------------------------------------------
 
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default, TS)]
 #[ts(export, export_to = "models.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ActiveState {
@@ -872,20 +866,6 @@ pub struct ActiveState {
     pub active_item_id: Option<String>,
     #[serde(default)]
     pub collection_active_environments: std::collections::HashMap<String, String>,
-}
-
-impl Default for ActiveState {
-    fn default() -> Self {
-        Self {
-            active_workspace_id: None,
-            active_environment_id: None,
-            active_theme_id: None,
-            active_collection_id: None,
-            active_folder_id: None,
-            active_item_id: None,
-            collection_active_environments: std::collections::HashMap::new(),
-        }
-    }
 }
 
 // --------------------------------------------------------------------
@@ -970,10 +950,11 @@ impl FromStr for GrpcMethodType {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "models.ts")]
 pub enum GrpcEventType {
+    #[default]
     Info,
     Error,
     ClientMessage,
@@ -1010,12 +991,6 @@ pub struct GrpcService {
     pub name: String,
     pub full_name: String,
     pub methods: Vec<GrpcMethod>,
-}
-
-impl Default for GrpcEventType {
-    fn default() -> Self {
-        GrpcEventType::Info
-    }
 }
 
 /// Represents an imported `.proto` file in the workspace
@@ -1338,6 +1313,34 @@ pub struct StepExtraction {
     pub from: String,
     /// Workflow variable name, usable as `{{name}}` in later steps.
     pub to: String,
+    /// Mark the extracted value as a secret: it is masked (`***`) in
+    /// persisted runs and API output. Names matching the built-in secret
+    /// pattern are always masked regardless of this flag.
+    #[serde(default)]
+    pub secret: bool,
+}
+
+/// Variable names matching this pattern are treated as secrets:
+/// `(?i)(token|secret|password|passwd|authorization|api[-_]?key|cookie|bearer)`.
+/// Implemented without a regex dependency: lowercase, strip `-`/`_`, then
+/// substring-match — equivalent semantics.
+pub fn is_secret_variable_name(name: &str) -> bool {
+    let normalized: String = name
+        .chars()
+        .filter(|c| *c != '-' && *c != '_')
+        .flat_map(|c| c.to_lowercase())
+        .collect();
+    const NEEDLES: [&str; 8] = [
+        "token",
+        "secret",
+        "password",
+        "passwd",
+        "authorization",
+        "apikey",
+        "cookie",
+        "bearer",
+    ];
+    NEEDLES.iter().any(|n| normalized.contains(n))
 }
 
 /// A status-code rule: when the step's response status matches `status`,
@@ -1416,6 +1419,11 @@ pub struct StepRunResult {
 pub struct ExtractedValue {
     pub name: String,
     pub value: String,
+    /// Set by the engine when the extraction rule was marked secret or the
+    /// name matches [`is_secret_variable_name`]. Persisted runs mask the
+    /// value as `***`.
+    #[serde(default)]
+    pub secret: bool,
 }
 
 #[cfg(test)]
@@ -1451,7 +1459,7 @@ mod tests {
         assert_eq!(theme.tokens.syntax.comment, "#8B949E");
         assert_eq!(theme.version, "1.0.0");
         assert_eq!(theme.license, "");
-        assert_eq!(theme.is_builtin, false);
+        assert!(!theme.is_builtin);
     }
 
     #[test]

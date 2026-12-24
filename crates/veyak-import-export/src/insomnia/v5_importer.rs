@@ -29,10 +29,10 @@ pub fn is_insomnia_v5(content: &str) -> bool {
     }
 
     if let Ok(json) = serde_json::from_str::<Value>(trimmed) {
-        if let Some(t) = json.get("type").and_then(|v| v.as_str()) {
-            if is_insomnia_v5_type_str(t) {
-                return true;
-            }
+        if let Some(t) = json.get("type").and_then(|v| v.as_str())
+            && is_insomnia_v5_type_str(t)
+        {
+            return true;
         }
         if json.get("schema_version").is_some()
             && (json.get("collection").is_some()
@@ -42,10 +42,10 @@ pub fn is_insomnia_v5(content: &str) -> bool {
             return true;
         }
     } else if let Ok(yaml) = serde_yaml::from_str::<serde_yaml::Value>(trimmed) {
-        if let Some(t) = yaml.get("type").and_then(|v| v.as_str()) {
-            if is_insomnia_v5_type_str(t) {
-                return true;
-            }
+        if let Some(t) = yaml.get("type").and_then(|v| v.as_str())
+            && is_insomnia_v5_type_str(t)
+        {
+            return true;
         }
         if yaml.get("schema_version").is_some()
             && (yaml.get("collection").is_some()
@@ -432,11 +432,11 @@ fn parse_v5_parameters(
 ) -> Vec<KeyValueRow> {
     let mut rows = parse_v5_key_value_rows(params_opt);
 
-    if let Some(qp) = query_params_opt {
-        if let Some(arr) = qp.as_array() {
-            let qp_rows = parse_v5_key_value_rows(Some(arr));
-            rows.extend(qp_rows);
-        }
+    if let Some(qp) = query_params_opt
+        && let Some(arr) = qp.as_array()
+    {
+        let qp_rows = parse_v5_key_value_rows(Some(arr));
+        rows.extend(qp_rows);
     }
 
     rows
@@ -485,16 +485,16 @@ fn parse_v5_body(body_opt: Option<&Value>, default_mime: Option<&str>) -> Reques
             if let Some(params_arr) = obj.get("params").and_then(|v| v.as_array()) {
                 req_body.form_data = Some(parse_v5_key_value_rows(Some(params_arr)));
             }
-        } else if let Some(t) = text {
-            if !t.is_empty() {
-                let is_json = serde_json::from_str::<Value>(t).is_ok();
-                req_body.mode = Some(if is_json {
-                    BodyMode::Json
-                } else {
-                    BodyMode::Raw
-                });
-                req_body.raw = Some(t.to_string());
-            }
+        } else if let Some(t) = text
+            && !t.is_empty()
+        {
+            let is_json = serde_json::from_str::<Value>(t).is_ok();
+            req_body.mode = Some(if is_json {
+                BodyMode::Json
+            } else {
+                BodyMode::Raw
+            });
+            req_body.raw = Some(t.to_string());
         }
     }
 
@@ -657,10 +657,10 @@ fn extract_environments_from_v5(
     }
 
     // If root.type == "environment.insomnia.rest/5.0" and environments was empty, check root.data
-    if envs.is_empty() {
-        if let Some(data_val) = root_val.get("data") {
-            extract_envs_from_value(data_val, &mut envs);
-        }
+    if envs.is_empty()
+        && let Some(data_val) = root_val.get("data")
+    {
+        extract_envs_from_value(data_val, &mut envs);
     }
 
     envs

@@ -283,10 +283,10 @@ fn load_collection_data(
         for entry in std::fs::read_dir(&folders_dir)? {
             let entry = entry?;
             let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) == Some("yaml") {
-                if let Ok(folder) = read_yaml::<Folder>(&path) {
-                    folders.push(folder);
-                }
+            if path.extension().and_then(|e| e.to_str()) == Some("yaml")
+                && let Ok(folder) = read_yaml::<Folder>(&path)
+            {
+                folders.push(folder);
             }
         }
     }
@@ -299,10 +299,10 @@ fn load_collection_data(
         for entry in std::fs::read_dir(&reqs_dir)? {
             let entry = entry?;
             let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) == Some("yaml") {
-                if let Ok(req) = read_yaml::<RequestItem>(&path) {
-                    requests.push(req);
-                }
+            if path.extension().and_then(|e| e.to_str()) == Some("yaml")
+                && let Ok(req) = read_yaml::<RequestItem>(&path)
+            {
+                requests.push(req);
             }
         }
     }
@@ -334,27 +334,27 @@ fn load_environments_data(
 ) -> AppResult<Vec<EnvironmentWithVariables>> {
     let mut all_envs = Vec::new();
     let cols_dir = dd.collections_dir(workspace_id);
-    if cols_dir.exists() {
-        if let Ok(entries) = std::fs::read_dir(&cols_dir) {
-            for entry in entries.flatten() {
-                if entry.file_type().map(|t| t.is_dir()).unwrap_or(false) {
-                    let col_id = entry.file_name().to_string_lossy().to_string();
-                    let path = dd.collection_environments_path(workspace_id, &col_id);
-                    if path.exists() {
-                        if let Ok(envs) = read_yaml_vec::<EnvironmentWithVariables>(&path) {
-                            all_envs.extend(envs);
-                        }
-                    }
+    if cols_dir.exists()
+        && let Ok(entries) = std::fs::read_dir(&cols_dir)
+    {
+        for entry in entries.flatten() {
+            if entry.file_type().map(|t| t.is_dir()).unwrap_or(false) {
+                let col_id = entry.file_name().to_string_lossy().to_string();
+                let path = dd.collection_environments_path(workspace_id, &col_id);
+                if path.exists()
+                    && let Ok(envs) = read_yaml_vec::<EnvironmentWithVariables>(&path)
+                {
+                    all_envs.extend(envs);
                 }
             }
         }
     }
     if all_envs.is_empty() {
         let legacy_path = dd.environments_path(workspace_id);
-        if legacy_path.exists() {
-            if let Ok(envs) = read_yaml_vec::<EnvironmentWithVariables>(&legacy_path) {
-                all_envs = envs;
-            }
+        if legacy_path.exists()
+            && let Ok(envs) = read_yaml_vec::<EnvironmentWithVariables>(&legacy_path)
+        {
+            all_envs = envs;
         }
     }
     Ok(all_envs)

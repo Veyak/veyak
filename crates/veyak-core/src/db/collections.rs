@@ -626,10 +626,10 @@ pub fn create_graphql_request(
 /// Upsert — used both to create a brand-new request row (frontend
 /// generates the id client-side when a tab opens) and to save edits.
 pub fn save_request(dd: &DataDir, request: &RequestItem) -> AppResult<()> {
-    let ws_id = find_collection_workspace(dd, &request.collection_id())?;
-    let reqs_dir = dd.requests_dir(&ws_id, &request.collection_id());
+    let ws_id = find_collection_workspace(dd, request.collection_id())?;
+    let reqs_dir = dd.requests_dir(&ws_id, request.collection_id());
     std::fs::create_dir_all(&reqs_dir)?;
-    let path = dd.request_path(&ws_id, &request.collection_id(), &request.id());
+    let path = dd.request_path(&ws_id, request.collection_id(), request.id());
     write_yaml(&path, request)
 }
 

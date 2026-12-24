@@ -15,8 +15,8 @@ use std::collections::HashMap;
 use veyak_db::{new_id, now_iso};
 use veyak_error::AppResult;
 use veyak_models::{
-    ExtractedValue, RequestItem, StepAction, StepRunResult, Workflow, WorkflowRun,
-    WorkflowRunStatus,
+    is_secret_variable_name, ExtractedValue, RequestItem, StepAction, StepRunResult, Workflow,
+    WorkflowRun, WorkflowRunStatus,
 };
 
 use crate::db;
@@ -197,6 +197,7 @@ pub async fn run_workflow(
                         result.extracted.push(ExtractedValue {
                             name: extraction.to.clone(),
                             value,
+                            secret: extraction.secret || is_secret_variable_name(&extraction.to),
                         });
                     }
                 }
@@ -232,8 +233,31 @@ pub async fn run_workflow(
         run.status = WorkflowRunStatus::Success;
     }
     run.finished_at = Some(now_iso());
+    // Mask secrets before the run is persisted or returned — the real
+    // values only ever live in the in-memory variable map.
+    mask_run_secrets(&mut run);
     db::workflows::save_run(&state.data_dir, workspace_id, &run)?;
+    // Retention: keep only the newest N runs per workflow.
+    let keep = db::settings::get_settings(&state.data_dir)
+        .map(|s| s.workflow_run_retention)
+        .unwrap_or(db::workflows::DEFAULT_RUN_RETENTION);
+    if let Err(e) = db::workflows::prune_runs(&state.data_dir, workspace_id, workflow_id, keep) {
+        log::warn!("failed to prune workflow runs: {e}");
+    }
     Ok(run)
+}
+
+/// Replace secret extracted values with `***` in a run record. A value is
+/// secret when its extraction rule opted in (`secret: true`) or the
+/// variable name matches the built-in secret pattern.
+fn mask_run_secrets(run: &mut WorkflowRun) {
+    for step in &mut run.steps {
+        for value in &mut step.extracted {
+            if value.secret || is_secret_variable_name(&value.name) {
+                value.value = "***".to_string();
+            }
+        }
+    }
 }
 
 /// Validate a workflow definition without executing it.

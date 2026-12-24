@@ -2,6 +2,10 @@ use veyak_db::{new_id, now_iso, read_yaml_vec, write_yaml, DataDir};
 use veyak_error::AppResult;
 use veyak_models::{ApiResponse, HistoryEntry, HttpMethod};
 
+/// Record a completed request in history. The argument list mirrors the
+/// history entry fields; grouping them into a struct would just rename the
+/// same parameters at every call site.
+#[allow(clippy::too_many_arguments)]
 pub fn add_entry(
     dd: &DataDir,
     request_id: Option<&str>,

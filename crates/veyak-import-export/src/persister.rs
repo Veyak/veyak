@@ -131,13 +131,13 @@ pub fn persist_import_data(
                 // Look for an existing collection in the workspace
                 let cols_dir = dd.collections_dir(workspace_id);
                 let mut found_id = None;
-                if cols_dir.exists() {
-                    if let Ok(entries) = std::fs::read_dir(&cols_dir) {
-                        for entry in entries.flatten() {
-                            if entry.file_type().map(|t| t.is_dir()).unwrap_or(false) {
-                                found_id = Some(entry.file_name().to_string_lossy().to_string());
-                                break;
-                            }
+                if cols_dir.exists()
+                    && let Ok(entries) = std::fs::read_dir(&cols_dir)
+                {
+                    for entry in entries.flatten() {
+                        if entry.file_type().map(|t| t.is_dir()).unwrap_or(false) {
+                            found_id = Some(entry.file_name().to_string_lossy().to_string());
+                            break;
                         }
                     }
                 }

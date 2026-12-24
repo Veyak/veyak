@@ -45,7 +45,9 @@ pub struct PostmanItem {
 #[serde(untagged)]
 pub enum PostmanRequestUnion {
     String(String),
-    Object(PostmanRequest),
+    // Boxed: PostmanRequest is ~500 bytes, String is 24 — boxing keeps the
+    // enum small and clippy's large-variant lint quiet.
+    Object(Box<PostmanRequest>),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

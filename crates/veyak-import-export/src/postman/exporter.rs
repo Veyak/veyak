@@ -136,7 +136,7 @@ fn convert_request_item_to_postman(req_item: &RequestItem) -> PostmanItem {
                 name: Some(req.name.clone()),
                 description: None,
                 item: None,
-                request: Some(PostmanRequestUnion::Object(PostmanRequest {
+                request: Some(PostmanRequestUnion::Object(Box::new(PostmanRequest {
                     url: Some(PostmanUrlUnion::String(req.url.clone())),
                     method: Some("POST".to_string()),
                     header: Some(
@@ -158,7 +158,7 @@ fn convert_request_item_to_postman(req_item: &RequestItem) -> PostmanItem {
                     }),
                     auth: None,
                     description: Some(format!("Service: {} Method: {}", req.service, req.method)),
-                })),
+                }))),
                 response: None,
             }
         }
@@ -192,14 +192,14 @@ fn convert_http_to_postman(req: &ApiRequest) -> PostmanItem {
         name: Some(req.name.clone()),
         description: None,
         item: None,
-        request: Some(PostmanRequestUnion::Object(PostmanRequest {
+        request: Some(PostmanRequestUnion::Object(Box::new(PostmanRequest {
             url: Some(PostmanUrlUnion::Object(url)),
             method: Some(method_str),
             header: Some(header),
             body: Some(body),
             auth,
             description: None,
-        })),
+        }))),
         response: None,
     }
 }
@@ -236,14 +236,14 @@ fn convert_graphql_to_postman(req: &GraphQlRequest) -> PostmanItem {
         name: Some(req.name.clone()),
         description: None,
         item: None,
-        request: Some(PostmanRequestUnion::Object(PostmanRequest {
+        request: Some(PostmanRequestUnion::Object(Box::new(PostmanRequest {
             url: Some(PostmanUrlUnion::Object(url)),
             method: Some("POST".to_string()),
             header: Some(header),
             body: Some(body),
             auth,
             description: None,
-        })),
+        }))),
         response: None,
     }
 }

@@ -15,13 +15,12 @@ use crate::types::{ImportData, ImportedCollection, ImportedEnvironment, Imported
 
 pub fn import_postman(content: &str) -> AppResult<ImportData> {
     // Try importing as Collection
-    if let Ok(collection) = serde_json::from_str::<PostmanCollection>(content) {
-        if !collection.item.is_empty()
+    if let Ok(collection) = serde_json::from_str::<PostmanCollection>(content)
+        && (!collection.item.is_empty()
             || collection.variable.is_some()
-            || !collection.info.name.is_empty()
-        {
-            return import_postman_collection(collection);
-        }
+            || !collection.info.name.is_empty())
+    {
+        return import_postman_collection(collection);
     }
 
     // Try importing as Environment
@@ -37,46 +36,40 @@ pub fn import_postman(content: &str) -> AppResult<ImportData> {
 pub fn import_postman_collection(collection: PostmanCollection) -> AppResult<ImportData> {
     let mut folders = Vec::new();
     let mut requests = Vec::new();
-    let mut warnings = Vec::new();
+    let warnings = Vec::new();
 
-    process_items(
-        &collection.item,
-        None,
-        &mut folders,
-        &mut requests,
-        &mut warnings,
-    );
+    process_items(&collection.item, None, &mut folders, &mut requests);
 
     let mut environments = Vec::new();
-    if let Some(vars) = collection.variable {
-        if !vars.is_empty() {
-            let env_id = Uuid::new_v4().to_string();
-            let variables = vars
-                .into_iter()
-                .filter_map(|v| {
-                    let key = v.key?;
-                    let val = match v.value {
-                        Some(serde_json::Value::String(s)) => s,
-                        Some(val) => val.to_string(),
-                        None => String::new(),
-                    };
-                    Some(EnvironmentVariable {
-                        id: Uuid::new_v4().to_string(),
-                        environmentid: env_id.clone(),
-                        key,
-                        value: val,
-                        enabled: !v.disabled.unwrap_or(false),
-                        is_secret: v.var_type.as_deref() == Some("secret"),
-                    })
+    if let Some(vars) = collection.variable
+        && !vars.is_empty()
+    {
+        let env_id = Uuid::new_v4().to_string();
+        let variables = vars
+            .into_iter()
+            .filter_map(|v| {
+                let key = v.key?;
+                let val = match v.value {
+                    Some(serde_json::Value::String(s)) => s,
+                    Some(val) => val.to_string(),
+                    None => String::new(),
+                };
+                Some(EnvironmentVariable {
+                    id: Uuid::new_v4().to_string(),
+                    environmentid: env_id.clone(),
+                    key,
+                    value: val,
+                    enabled: !v.disabled.unwrap_or(false),
+                    is_secret: v.var_type.as_deref() == Some("secret"),
                 })
-                .collect::<Vec<_>>();
+            })
+            .collect::<Vec<_>>();
 
-            if !variables.is_empty() {
-                environments.push(ImportedEnvironment {
-                    name: format!("{} Variables", collection.info.name),
-                    variables,
-                });
-            }
+        if !variables.is_empty() {
+            environments.push(ImportedEnvironment {
+                name: format!("{} Variables", collection.info.name),
+                variables,
+            });
         }
     }
 
@@ -137,7 +130,6 @@ fn process_items(
     parent_folder_id: Option<&str>,
     folders: &mut Vec<ImportedFolder>,
     requests: &mut Vec<RequestItem>,
-    warnings: &mut Vec<String>,
 ) {
     for (idx, item) in items.iter().enumerate() {
         if let Some(sub_items) = &item.item {
@@ -158,7 +150,7 @@ fn process_items(
                 sort_order: idx as i64,
             });
 
-            process_items(sub_items, Some(&folder_id), folders, requests, warnings);
+            process_items(sub_items, Some(&folder_id), folders, requests);
         } else if let Some(req_union) = &item.request {
             // This is a request
             let name = item
@@ -232,26 +224,25 @@ fn convert_postman_request(
     let auth = convert_postman_auth(req.auth.as_ref());
 
     // Check if GraphQL
-    if let Some(body) = &req.body {
-        if body.mode.as_deref() == Some("graphql") {
-            if let Some(gql) = &body.graphql {
-                return RequestItem::GraphQL(GraphQlRequest {
-                    id: Uuid::new_v4().to_string(),
-                    collection_id: String::new(),
-                    folder_id: folder_id.map(String::from),
-                    name,
-                    method: "GRAPHQL".to_string(),
-                    sort_order,
-                    url: url_str,
-                    query: gql.query.clone().unwrap_or_default(),
-                    variables: gql.variables.clone().unwrap_or_default(),
-                    operation_name: None,
-                    headers,
-                    auth,
-                    request_type: GraphQlRequestType::Query,
-                });
-            }
-        }
+    if let Some(body) = &req.body
+        && body.mode.as_deref() == Some("graphql")
+        && let Some(gql) = &body.graphql
+    {
+        return RequestItem::GraphQL(GraphQlRequest {
+            id: Uuid::new_v4().to_string(),
+            collection_id: String::new(),
+            folder_id: folder_id.map(String::from),
+            name,
+            method: "GRAPHQL".to_string(),
+            sort_order,
+            url: url_str,
+            query: gql.query.clone().unwrap_or_default(),
+            variables: gql.variables.clone().unwrap_or_default(),
+            operation_name: None,
+            headers,
+            auth,
+            request_type: GraphQlRequestType::Query,
+        });
     }
 
     // Convert request body
@@ -383,13 +374,13 @@ fn convert_postman_auth(auth_opt: Option<&PostmanAuth>) -> AuthConfig {
             let mut token = String::new();
             if let Some(params) = &auth.bearer {
                 for p in params {
-                    if p.key == "token" {
-                        if let Some(v) = &p.value {
-                            token = match v {
-                                serde_json::Value::String(s) => s.clone(),
-                                other => other.to_string(),
-                            };
-                        }
+                    if p.key == "token"
+                        && let Some(v) = &p.value
+                    {
+                        token = match v {
+                            serde_json::Value::String(s) => s.clone(),
+                            other => other.to_string(),
+                        };
                     }
                 }
             }
@@ -401,20 +392,20 @@ fn convert_postman_auth(auth_opt: Option<&PostmanAuth>) -> AuthConfig {
             let mut password = String::new();
             if let Some(params) = &auth.basic {
                 for p in params {
-                    if p.key == "username" {
-                        if let Some(v) = &p.value {
-                            username = match v {
-                                serde_json::Value::String(s) => s.clone(),
-                                other => other.to_string(),
-                            };
-                        }
-                    } else if p.key == "password" {
-                        if let Some(v) = &p.value {
-                            password = match v {
-                                serde_json::Value::String(s) => s.clone(),
-                                other => other.to_string(),
-                            };
-                        }
+                    if p.key == "username"
+                        && let Some(v) = &p.value
+                    {
+                        username = match v {
+                            serde_json::Value::String(s) => s.clone(),
+                            other => other.to_string(),
+                        };
+                    } else if p.key == "password"
+                        && let Some(v) = &p.value
+                    {
+                        password = match v {
+                            serde_json::Value::String(s) => s.clone(),
+                            other => other.to_string(),
+                        };
                     }
                 }
             }
@@ -440,10 +431,10 @@ fn convert_postman_auth(auth_opt: Option<&PostmanAuth>) -> AuthConfig {
                             }
                         }
                         "in" | "where" => {
-                            if let Some(v) = &p.value {
-                                if v.as_str() == Some("query") {
-                                    add_to = ApiKeyTarget::Query;
-                                }
+                            if let Some(v) = &p.value
+                                && v.as_str() == Some("query")
+                            {
+                                add_to = ApiKeyTarget::Query;
                             }
                         }
                         _ => {}

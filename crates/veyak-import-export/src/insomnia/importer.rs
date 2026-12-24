@@ -54,10 +54,10 @@ pub fn import_insomnia_v4(content: &str) -> AppResult<ImportData> {
     for res in &export.resources {
         if res.resource_type == "workspace" {
             workspace_ids.insert(res.id.clone());
-            if let Some(name) = &res.name {
-                if !name.trim().is_empty() {
-                    collection_name = name.clone();
-                }
+            if let Some(name) = &res.name
+                && !name.trim().is_empty()
+            {
+                collection_name = name.clone();
             }
         }
     }
@@ -128,36 +128,36 @@ pub fn import_insomnia_v4(content: &str) -> AppResult<ImportData> {
     // 4. Identify environments
     let mut environments = Vec::new();
     for res in &export.resources {
-        if res.resource_type == "environment" {
-            if let Some(data) = &res.data {
-                let env_id = Uuid::new_v4().to_string();
-                let variables = data
-                    .iter()
-                    .map(|(key, val)| {
-                        let value_str = match val {
-                            serde_json::Value::String(s) => s.clone(),
-                            serde_json::Value::Null => String::new(),
-                            other => other.to_string(),
-                        };
-                        EnvironmentVariable {
-                            id: Uuid::new_v4().to_string(),
-                            environmentid: env_id.clone(),
-                            key: key.clone(),
-                            value: value_str,
-                            enabled: true,
-                            is_secret: false,
-                        }
-                    })
-                    .collect();
+        if res.resource_type == "environment"
+            && let Some(data) = &res.data
+        {
+            let env_id = Uuid::new_v4().to_string();
+            let variables = data
+                .iter()
+                .map(|(key, val)| {
+                    let value_str = match val {
+                        serde_json::Value::String(s) => s.clone(),
+                        serde_json::Value::Null => String::new(),
+                        other => other.to_string(),
+                    };
+                    EnvironmentVariable {
+                        id: Uuid::new_v4().to_string(),
+                        environmentid: env_id.clone(),
+                        key: key.clone(),
+                        value: value_str,
+                        enabled: true,
+                        is_secret: false,
+                    }
+                })
+                .collect();
 
-                environments.push(ImportedEnvironment {
-                    name: res
-                        .name
-                        .clone()
-                        .unwrap_or_else(|| "Insomnia Environment".to_string()),
-                    variables,
-                });
-            }
+            environments.push(ImportedEnvironment {
+                name: res
+                    .name
+                    .clone()
+                    .unwrap_or_else(|| "Insomnia Environment".to_string()),
+                variables,
+            });
         }
     }
 
@@ -352,16 +352,16 @@ fn convert_insomnia_body(body_opt: Option<&InsomniaBody>) -> RequestBody {
                     .collect(),
             );
         }
-    } else if let Some(text) = &body.text {
-        if !text.is_empty() {
-            let is_json = serde_json::from_str::<serde_json::Value>(text).is_ok();
-            req_body.mode = Some(if is_json {
-                BodyMode::Json
-            } else {
-                BodyMode::Raw
-            });
-            req_body.raw = Some(text.clone());
-        }
+    } else if let Some(text) = &body.text
+        && !text.is_empty()
+    {
+        let is_json = serde_json::from_str::<serde_json::Value>(text).is_ok();
+        req_body.mode = Some(if is_json {
+            BodyMode::Json
+        } else {
+            BodyMode::Raw
+        });
+        req_body.raw = Some(text.clone());
     }
 
     req_body

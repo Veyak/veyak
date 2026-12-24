@@ -209,7 +209,7 @@ pub async fn duplicate_request(state: &CoreState, requestid: String) -> AppResul
 /// ```
 pub async fn save_request(state: &CoreState, request: RequestItem) -> AppResult<()> {
     crate::db::collections::save_request(&state.data_dir, &request)?;
-    crate::db::app_state::set_active_request(&state.data_dir, Some(&request.id()))?;
+    crate::db::app_state::set_active_request(&state.data_dir, Some(request.id()))?;
     Ok(())
 }
 
