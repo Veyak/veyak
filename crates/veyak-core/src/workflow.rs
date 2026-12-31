@@ -18,7 +18,8 @@ use veyak_db::{new_id, now_iso};
 use veyak_error::AppResult;
 use veyak_models::{
     is_secret_variable_name, Assertion, AssertionResult, Condition, ConditionOp, ExtractedValue,
-    RequestItem, RetryBackoff, StepAction, StepRunResult, Workflow, WorkflowRun, WorkflowRunStatus,
+    RequestItem, RetryBackoff, StepAction, StepRunResult, Workflow, WorkflowRun, WorkflowRunEvent,
+    WorkflowRunStatus,
 };
 
 use crate::db;
@@ -226,16 +227,18 @@ fn eval_assertion(
 /// Resolve the branch for a step: condition rules first (in order, first
 /// match wins), then status rules (exact status > status class > catch-all
 /// 0), then the default (continue, or fail on unhandled error status).
+/// Returns the label, the branch, and the matched condition rule's index.
 fn resolve_branch(
     step: &veyak_models::WorkflowStep,
     response: &veyak_models::ApiResponse,
     vars: &HashMap<String, String>,
     steps: &[veyak_models::WorkflowStep],
-) -> (String, Branch) {
+) -> (String, Branch, Option<u32>) {
     // Condition rules run before status rules.
-    for rule in &step.conditions {
+    for (i, rule) in step.conditions.iter().enumerate() {
         if eval_condition(&rule.when, Some(response), vars) {
-            return action_to_branch(&rule.action, step, steps);
+            let (label, branch) = action_to_branch(&rule.action, step, steps);
+            return (label, branch, Some(i as u32));
         }
     }
 
@@ -255,7 +258,7 @@ fn resolve_branch(
                 .iter()
                 .find(|r| r.status == 0 && r.status_class.is_none())
         });
-    match rule.map(|r| &r.action) {
+    let (label, branch) = match rule.map(|r| &r.action) {
         Some(action) => action_to_branch(action, step, steps),
         None => {
             if status >= 400 {
@@ -272,7 +275,8 @@ fn resolve_branch(
                 ("continue".to_string(), Branch::Next)
             }
         }
-    }
+    };
+    (label, branch, None)
 }
 
 /// Map a step action to a branch.
@@ -324,6 +328,41 @@ enum Branch {
 
 /// Default per-step visit cap when `max_visits` is unset.
 const DEFAULT_MAX_VISITS: u32 = 10;
+
+/// Unregister a workflow run from the registry when the guard drops.
+struct RunGuard<'a> {
+    registry: &'a crate::state::WorkflowRunRegistry,
+    run_id: String,
+    workflow_id: String,
+}
+
+impl Drop for RunGuard<'_> {
+    fn drop(&mut self) {
+        self.registry.unregister(&self.run_id, &self.workflow_id);
+    }
+}
+
+fn scopeguard<'a>(
+    registry: &'a crate::state::WorkflowRunRegistry,
+    run_id: &str,
+    workflow_id: &str,
+) -> RunGuard<'a> {
+    RunGuard {
+        registry,
+        run_id: run_id.to_string(),
+        workflow_id: workflow_id.to_string(),
+    }
+}
+
+/// Emit a live progress event when a sender is attached.
+fn emit(
+    events: &Option<tokio::sync::mpsc::UnboundedSender<WorkflowRunEvent>>,
+    event: WorkflowRunEvent,
+) {
+    if let Some(tx) = events {
+        let _ = tx.send(event);
+    }
+}
 
 /// Find the first `{{name}}` placeholder in any enabled field of the
 /// request that is not present in `vars`. Used by strict-variables mode to
@@ -412,6 +451,38 @@ fn unresolved_placeholder(
         })
 }
 
+/// Truncate a string to at most 64 KB for snapshots.
+fn truncate_64k(s: &str) -> String {
+    const MAX: usize = 64 * 1024;
+    if s.len() <= MAX {
+        return s.to_string();
+    }
+    let mut end = MAX;
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}…[truncated]", &s[..end])
+}
+
+/// Snapshot the request as sent (after interpolation).
+fn request_snapshot(request: &veyak_models::ApiRequest) -> veyak_models::RequestSnapshot {
+    veyak_models::RequestSnapshot {
+        method: request.method.as_str().to_string(),
+        url: request.url.clone(),
+        headers: request.headers.clone(),
+        body: request.body.raw.as_deref().map(truncate_64k),
+    }
+}
+
+/// Snapshot the response.
+fn response_snapshot(response: &veyak_models::ApiResponse) -> veyak_models::ResponseSnapshot {
+    veyak_models::ResponseSnapshot {
+        status: response.status,
+        headers: response.headers.clone(),
+        body: truncate_64k(&response.body),
+    }
+}
+
 /// The outcome of executing one step.
 enum StepOutcome {
     /// The step executed; the response is available for branch resolution.
@@ -427,15 +498,24 @@ enum StepOutcome {
 /// (cancellable), then merge script updates, extract variables, evaluate
 /// assertions, and apply `set`. Shared by the main flow and the teardown
 /// phase.
+/// Run-scoped mutable state shared by every step execution: the variable
+/// map and the collected secret values (for snapshot masking).
+struct RunVars {
+    vars: HashMap<String, String>,
+    secret_values: Vec<String>,
+}
+
 async fn execute_step(
     state: &CoreState,
     workflow: &Workflow,
     step: &veyak_models::WorkflowStep,
-    vars: &mut HashMap<String, String>,
+    run_vars: &mut RunVars,
     attempt: u32,
     is_teardown: bool,
     cancel: Option<&tokio_util::sync::CancellationToken>,
 ) -> (StepRunResult, StepOutcome) {
+    let vars = &mut run_vars.vars;
+    let secret_values = &mut run_vars.secret_values;
     let mut result = StepRunResult {
         step_id: step.id.clone(),
         step_name: step.name.clone(),
@@ -448,6 +528,9 @@ async fn execute_step(
         skipped: false,
         assertions: Vec::new(),
         is_teardown,
+        condition_matched: None,
+        request: None,
+        response: None,
     };
 
     // Load the request for this step.
@@ -492,6 +575,12 @@ async fn execute_step(
         extra_vars: vars.clone(),
         timeout_ms: step.timeout_ms,
     };
+    // Snapshot the request as sent (interpolated with the effective map).
+    let mut snap_vars = http::effective_env_vars(state, &request).unwrap_or_default();
+    snap_vars.extend(vars.clone());
+    result.request = Some(request_snapshot(&http::interpolate_request(
+        &request, &snap_vars,
+    )));
     let started = std::time::Instant::now();
     let send = http::send_request_with(state, request, overrides);
     let send = match cancel {
@@ -520,6 +609,7 @@ async fn execute_step(
     };
     result.status = Some(response.status);
     result.time_ms = started.elapsed().as_millis() as i64;
+    result.response = Some(response_snapshot(&response));
 
     // Script test failures fail the step.
     if workflow.fail_on_script_test_failure {
@@ -551,11 +641,16 @@ async fn execute_step(
     for extraction in &step.extract {
         match extract_value(&response, &extraction.from) {
             Some(value) => {
+                let secret = extraction.secret || is_secret_variable_name(&extraction.to);
+                if secret {
+                    // Track the real value so snapshots can be masked.
+                    secret_values.push(value.clone());
+                }
                 vars.insert(extraction.to.clone(), value.clone());
                 result.extracted.push(ExtractedValue {
                     name: extraction.to.clone(),
                     value,
-                    secret: extraction.secret || is_secret_variable_name(&extraction.to),
+                    secret,
                 });
             }
             None => {
@@ -628,13 +723,17 @@ fn teardown_status(steps: &[StepRunResult]) -> veyak_models::TeardownStatus {
 /// Execute a workflow end-to-end and persist the run record.
 ///
 /// `inputs` override the workflow's declared input defaults; `cancel` (when
-/// provided) aborts in-flight requests and retry delays.
+/// provided) aborts in-flight requests and retry delays; `events` (when
+/// provided) receives live progress. The run registers itself in the
+/// state's run registry (preventing two concurrent runs of the same
+/// workflow) and unregisters on completion.
 pub async fn run_workflow(
     state: &CoreState,
     workspace_id: &str,
     workflow_id: &str,
     inputs: HashMap<String, String>,
     cancel: Option<tokio_util::sync::CancellationToken>,
+    events: Option<tokio::sync::mpsc::UnboundedSender<WorkflowRunEvent>>,
 ) -> AppResult<WorkflowRun> {
     let workflow = db::workflows::get_workflow(&state.data_dir, workspace_id, workflow_id)?;
     let mut run = WorkflowRun {
@@ -647,21 +746,39 @@ pub async fn run_workflow(
         teardown_status: None,
     };
 
+    // Register the run (one active run per workflow) and wire cancellation.
+    let registry_token = state
+        .workflow_runs
+        .register(&run.id, &workflow.id)
+        .map_err(veyak_error::AppError::Invalid)?;
+    let cancel = cancel.or(Some(registry_token.clone()));
+    let run_id = run.id.clone();
+    let wf_id = workflow.id.clone();
+    // Unregister on completion, whatever happens.
+    let _guard = scopeguard(&state.workflow_runs, &run_id, &wf_id);
+
+    if let Some(tx) = &events {
+        let _ = tx.send(WorkflowRunEvent::RunStarted {
+            run_id: run_id.clone(),
+        });
+    }
+
     // Variable map: built-ins < environment < input defaults < input
     // overrides < accumulated workflow variables (extractions, script
     // updates, set). Built-ins are evaluated once per run.
-    let mut vars = builtin_variables();
+    let mut run_vars = RunVars {
+        vars: builtin_variables(),
+        secret_values: Vec::new(),
+    };
     for input in &workflow.inputs {
         if let Some(default) = &input.default {
             // Defaults may use built-ins.
-            vars.insert(
-                input.name.clone(),
-                db::environments::interpolate(default, &vars),
-            );
+            let value = db::environments::interpolate(default, &run_vars.vars);
+            run_vars.vars.insert(input.name.clone(), value);
         }
     }
     for (k, v) in inputs {
-        vars.insert(k, v);
+        run_vars.vars.insert(k, v);
     }
 
     let run_started = std::time::Instant::now();
@@ -687,7 +804,7 @@ pub async fn run_workflow(
 
         // run_if: skip the step when the condition is false.
         if let Some(cond) = &step.run_if {
-            if !eval_condition(cond, None, &vars) {
+            if !eval_condition(cond, None, &run_vars.vars) {
                 run.steps.push(StepRunResult {
                     step_id: step.id.clone(),
                     step_name: step.name.clone(),
@@ -700,6 +817,9 @@ pub async fn run_workflow(
                     skipped: true,
                     assertions: Vec::new(),
                     is_teardown: false,
+                    condition_matched: None,
+                    request: None,
+                    response: None,
                 });
                 idx += 1;
                 continue;
@@ -726,22 +846,40 @@ pub async fn run_workflow(
                 skipped: false,
                 assertions: Vec::new(),
                 is_teardown: false,
+                condition_matched: None,
+                request: None,
+                response: None,
             });
             run.status = WorkflowRunStatus::Failed;
             break;
         }
 
         let attempt = *attempts.get(&step.id).unwrap_or(&0) + 1;
+        emit(
+            &events,
+            WorkflowRunEvent::StepStarted {
+                run_id: run_id.clone(),
+                step_id: step.id.clone(),
+                step_name: step.name.clone(),
+            },
+        );
         let (result, outcome) = execute_step(
             state,
             &workflow,
             step,
-            &mut vars,
+            &mut run_vars,
             attempt,
             false,
             cancel.as_ref(),
         )
         .await;
+        emit(
+            &events,
+            WorkflowRunEvent::StepFinished {
+                run_id: run_id.clone(),
+                result: Box::new(result.clone()),
+            },
+        );
         match outcome {
             StepOutcome::Failed => {
                 run.steps.push(result);
@@ -754,9 +892,11 @@ pub async fn run_workflow(
                 break;
             }
             StepOutcome::Executed(response) => {
-                let (label, branch) = resolve_branch(step, &response, &vars, &workflow.steps);
+                let (label, branch, condition_matched) =
+                    resolve_branch(step, &response, &run_vars.vars, &workflow.steps);
                 let mut result = result;
                 result.action_taken = label;
+                result.condition_matched = condition_matched;
                 match branch {
                     Branch::Next => {
                         run.steps.push(result);
@@ -834,7 +974,7 @@ pub async fn run_workflow(
         for step in &workflow.teardown {
             // run_if against the variables gathered so far.
             if let Some(cond) = &step.run_if {
-                if !eval_condition(cond, None, &vars) {
+                if !eval_condition(cond, None, &run_vars.vars) {
                     teardown_results.push(StepRunResult {
                         step_id: step.id.clone(),
                         step_name: step.name.clone(),
@@ -847,12 +987,23 @@ pub async fn run_workflow(
                         skipped: true,
                         assertions: Vec::new(),
                         is_teardown: true,
+                        condition_matched: None,
+                        request: None,
+                        response: None,
                     });
                     continue;
                 }
             }
-            let (mut result, _outcome) =
-                execute_step(state, &workflow, step, &mut vars, 1, true, cancel.as_ref()).await;
+            let (mut result, _outcome) = execute_step(
+                state,
+                &workflow,
+                step,
+                &mut run_vars,
+                1,
+                true,
+                cancel.as_ref(),
+            )
+            .await;
             result.action_taken = if result.error.is_some() {
                 "fail".to_string()
             } else {
@@ -867,7 +1018,14 @@ pub async fn run_workflow(
     run.finished_at = Some(now_iso());
     // Mask secrets before the run is persisted or returned — the real
     // values only ever live in the in-memory variable map.
-    mask_run_secrets(&mut run);
+    mask_run_secrets(&mut run, &run_vars.secret_values);
+    emit(
+        &events,
+        WorkflowRunEvent::RunFinished {
+            run_id: run_id.clone(),
+            status: run.status,
+        },
+    );
     db::workflows::save_run(&state.data_dir, workspace_id, &run)?;
     // Retention: keep only the newest N runs per workflow.
     let keep = db::settings::get_settings(&state.data_dir)
@@ -879,15 +1037,43 @@ pub async fn run_workflow(
     Ok(run)
 }
 
-/// Replace secret extracted values with `***` in a run record. A value is
-/// secret when its extraction rule opted in (`secret: true`) or the
-/// variable name matches the built-in secret pattern.
-fn mask_run_secrets(run: &mut WorkflowRun) {
+/// Replace secret extracted values with `***` in a run record, and mask
+/// the request/response snapshots: Authorization/Cookie headers, plus any
+/// occurrence of a secret variable's real value. A value is secret when
+/// its extraction rule opted in (`secret: true`) or the variable name
+/// matches the built-in secret pattern.
+fn mask_run_secrets(run: &mut WorkflowRun, secret_values: &[String]) {
     for step in &mut run.steps {
         for value in &mut step.extracted {
             if value.secret || is_secret_variable_name(&value.name) {
                 value.value = "***".to_string();
             }
+        }
+        if let Some(req) = &mut step.request {
+            for h in &mut req.headers {
+                if is_secret_variable_name(&h.key) {
+                    h.value = "***".to_string();
+                }
+            }
+            mask_secret_occurrences(&mut req.url, secret_values);
+            if let Some(body) = &mut req.body {
+                mask_secret_occurrences(body, secret_values);
+            }
+        }
+        if let Some(resp) = &mut step.response {
+            for v in resp.headers.values_mut() {
+                mask_secret_occurrences(v, secret_values);
+            }
+            mask_secret_occurrences(&mut resp.body, secret_values);
+        }
+    }
+}
+
+/// Replace every occurrence of a secret value with `***`.
+fn mask_secret_occurrences(text: &mut String, secret_values: &[String]) {
+    for secret in secret_values {
+        if !secret.is_empty() && text.contains(secret) {
+            *text = text.replace(secret, "***");
         }
     }
 }
@@ -984,7 +1170,8 @@ mod tests {
     }
 
     fn branch_of(step: &WorkflowStep, status: u16, steps: &[WorkflowStep]) -> (String, Branch) {
-        resolve_branch(step, &resp(status), &HashMap::new(), steps)
+        let (label, branch, _) = resolve_branch(step, &resp(status), &HashMap::new(), steps);
+        (label, branch)
     }
 
     #[test]
@@ -1224,7 +1411,7 @@ mod tests {
         }];
         let steps = vec![s];
         // The condition matches, so the 200 status rule (Fail) never fires.
-        let (label, branch) = resolve_branch(
+        let (label, branch, _) = resolve_branch(
             &steps[0],
             &response(200, r#"{"ok":true}"#),
             &HashMap::new(),
@@ -1277,7 +1464,78 @@ mod tests {
             skipped,
             assertions: Vec::new(),
             is_teardown: true,
+            condition_matched: None,
+            request: None,
+            response: None,
         }
+    }
+
+    #[test]
+    fn mask_run_secrets_masks_snapshot_headers_and_bodies() {
+        let mut run = WorkflowRun {
+            id: "r".into(),
+            workflow_id: "w".into(),
+            status: WorkflowRunStatus::Success,
+            steps: vec![StepRunResult {
+                step_id: "s".into(),
+                step_name: "s".into(),
+                status: Some(200),
+                time_ms: 1,
+                extracted: vec![ExtractedValue {
+                    name: "token".into(),
+                    value: "sekret123".into(),
+                    secret: true,
+                }],
+                action_taken: "continue".into(),
+                error: None,
+                attempt: 1,
+                skipped: false,
+                assertions: Vec::new(),
+                is_teardown: false,
+                condition_matched: None,
+                request: Some(veyak_models::RequestSnapshot {
+                    method: "GET".into(),
+                    url: "http://x/?key=sekret123".into(),
+                    headers: vec![veyak_models::KeyValueRow {
+                        id: "h1".into(),
+                        key: "Authorization".into(),
+                        value: "Bearer sekret123".into(),
+                        enabled: true,
+                    }],
+                    body: Some("token=sekret123".into()),
+                }),
+                response: Some(veyak_models::ResponseSnapshot {
+                    status: 200,
+                    headers: [("set-cookie".to_string(), "session=sekret123".to_string())]
+                        .into_iter()
+                        .collect(),
+                    body: "{\"token\":\"sekret123\"}".into(),
+                }),
+            }],
+            started_at: String::new(),
+            finished_at: None,
+            teardown_status: None,
+        };
+        mask_run_secrets(&mut run, &["sekret123".to_string()]);
+        let step = &run.steps[0];
+        assert_eq!(step.extracted[0].value, "***");
+        let req = step.request.as_ref().unwrap();
+        assert_eq!(req.headers[0].value, "***"); // Authorization header masked by name
+        assert_eq!(req.url, "http://x/?key=***");
+        assert_eq!(req.body.as_deref(), Some("token=***"));
+        let resp = step.response.as_ref().unwrap();
+        assert_eq!(resp.headers["set-cookie"], "session=***");
+        assert_eq!(resp.body, "{\"token\":\"***\"}");
+    }
+
+    #[test]
+    fn truncate_64k_cuts_long_bodies() {
+        let long = "x".repeat(100 * 1024);
+        let out = truncate_64k(&long);
+        assert!(out.len() < 66 * 1024);
+        assert!(out.ends_with("…[truncated]"));
+        // Short strings pass through unchanged.
+        assert_eq!(truncate_64k("short"), "short");
     }
 
     #[test]

@@ -37,7 +37,19 @@ pub async fn run_workflow(
     workflow_id: String,
     inputs: std::collections::HashMap<String, String>,
 ) -> AppResult<WorkflowRun> {
-    workflow::run_workflow(state, &workspace_id, &workflow_id, inputs, None).await
+    workflow::run_workflow(state, &workspace_id, &workflow_id, inputs, None, None).await
+}
+
+/// Cancel an active workflow run by run id. Returns an error when no such
+/// run is active (it may have already finished).
+pub async fn cancel_workflow_run(state: &CoreState, run_id: String) -> AppResult<()> {
+    if state.workflow_runs.cancel(&run_id) {
+        Ok(())
+    } else {
+        Err(veyak_error::AppError::Invalid(format!(
+            "No active workflow run with id '{run_id}'"
+        )))
+    }
 }
 
 pub async fn list_workflow_runs(

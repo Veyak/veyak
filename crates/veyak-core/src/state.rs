@@ -42,6 +42,59 @@ pub struct CoreState {
     /// At most one embedded MCP HTTP server at a time (settings-toggled).
     pub mcp_server: Mutex<Option<McpServerHandle>>,
     pub events: CoreEvents,
+    /// Active workflow runs, keyed by run id, for cancellation. Also used
+    /// to prevent two concurrent runs of the same workflow.
+    pub workflow_runs: WorkflowRunRegistry,
+}
+
+/// Registry of active workflow runs.
+#[derive(Default)]
+pub struct WorkflowRunRegistry {
+    /// run id → cancel token.
+    pub by_run_id:
+        std::sync::Mutex<std::collections::HashMap<String, tokio_util::sync::CancellationToken>>,
+    /// workflow id → run id (one active run per workflow).
+    pub by_workflow_id: std::sync::Mutex<std::collections::HashMap<String, String>>,
+}
+
+impl WorkflowRunRegistry {
+    /// Register a run. Returns the cancel token, or an error naming the
+    /// running workflow when one is already active for it.
+    pub fn register(
+        &self,
+        run_id: &str,
+        workflow_id: &str,
+    ) -> Result<tokio_util::sync::CancellationToken, String> {
+        let mut by_wf = self.by_workflow_id.lock().unwrap();
+        if let Some(existing) = by_wf.get(workflow_id) {
+            return Err(format!(
+                "Workflow is already running (run id {existing}) — cancel it first"
+            ));
+        }
+        let token = tokio_util::sync::CancellationToken::new();
+        by_wf.insert(workflow_id.to_string(), run_id.to_string());
+        self.by_run_id
+            .lock()
+            .unwrap()
+            .insert(run_id.to_string(), token.clone());
+        Ok(token)
+    }
+
+    /// Cancel a run by id. Returns false when no such run is active.
+    pub fn cancel(&self, run_id: &str) -> bool {
+        if let Some(token) = self.by_run_id.lock().unwrap().get(run_id) {
+            token.cancel();
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Remove a run from the registry (on completion).
+    pub fn unregister(&self, run_id: &str, workflow_id: &str) {
+        self.by_run_id.lock().unwrap().remove(run_id);
+        self.by_workflow_id.lock().unwrap().remove(workflow_id);
+    }
 }
 
 impl CoreState {
@@ -55,6 +108,7 @@ impl CoreState {
             oauth_server: Mutex::new(None),
             mcp_server: Mutex::new(None),
             events: CoreEvents::new(256),
+            workflow_runs: Default::default(),
         }
     }
 
@@ -82,5 +136,39 @@ impl CoreState {
 
     pub fn subscribe(&self) -> tokio::sync::broadcast::Receiver<CoreEvent> {
         self.events.subscribe()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn registry_prevents_concurrent_runs_of_same_workflow() {
+        let reg = WorkflowRunRegistry::default();
+        let _t1 = reg.register("run-1", "wf-1").unwrap();
+        let err = reg.register("run-2", "wf-1").unwrap_err();
+        assert!(err.contains("already running"), "unexpected: {err}");
+        // A different workflow can run concurrently.
+        assert!(reg.register("run-3", "wf-2").is_ok());
+    }
+
+    #[test]
+    fn registry_unregister_allows_rerun() {
+        let reg = WorkflowRunRegistry::default();
+        reg.register("run-1", "wf-1").unwrap();
+        reg.unregister("run-1", "wf-1");
+        assert!(reg.register("run-2", "wf-1").is_ok());
+    }
+
+    #[test]
+    fn registry_cancel_marks_token_and_reports_unknown() {
+        let reg = WorkflowRunRegistry::default();
+        let token = reg.register("run-1", "wf-1").unwrap();
+        assert!(!token.is_cancelled());
+        assert!(reg.cancel("run-1"));
+        assert!(token.is_cancelled());
+        // Unknown run id → false.
+        assert!(!reg.cancel("nope"));
     }
 }

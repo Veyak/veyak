@@ -307,6 +307,16 @@ export type RequestBody = { mode: BodyMode | null, raw?: string, formData?: Arra
 export type RequestItem = { "type": "http" } & ApiRequest | { "type": "grpc" } & GrpcRequest | { "type": "graphql" } & GraphQlRequest;
 
 /**
+ * A secret-masked snapshot of the request as sent.
+ */
+export type RequestSnapshot = { method: string, url: string, headers: Array<KeyValueRow>, body?: string, };
+
+/**
+ * A secret-masked snapshot of the response.
+ */
+export type ResponseSnapshot = { status: number, headers: { [key in string]: string }, body: string, };
+
+/**
  * Retry backoff strategy.
  */
 export type RetryBackoff = "fixed" | "exponential";
@@ -396,7 +406,22 @@ assertions: Array<AssertionResult>,
 /**
  * True when this step ran as part of the teardown phase.
  */
-isTeardown: boolean, };
+isTeardown: boolean, 
+/**
+ * Which condition rule matched (its 0-based index), when a condition
+ * rule drove the branch.
+ */
+conditionMatched?: number, 
+/**
+ * The request as sent (method, final URL, headers, body), truncated
+ * to 64 KB and secret-masked.
+ */
+request?: RequestSnapshot, 
+/**
+ * The response (status, headers, body), truncated to 64 KB and
+ * secret-masked.
+ */
+response?: ResponseSnapshot, };
 
 /**
  * Outcome of a workflow's teardown phase.
@@ -492,6 +517,11 @@ export type WorkflowRun = { id: string, workflowId: string, status: WorkflowRunS
  * flow's result).
  */
 teardownStatus?: TeardownStatus, };
+
+/**
+ * A live progress event emitted while a workflow runs.
+ */
+export type WorkflowRunEvent = { "type": "runStarted", "data": { run_id: string, } } | { "type": "stepStarted", "data": { run_id: string, step_id: string, step_name: string, } } | { "type": "stepFinished", "data": { run_id: string, result: StepRunResult, } } | { "type": "runFinished", "data": { run_id: string, status: WorkflowRunStatus, } };
 
 export type WorkflowRunStatus = "running" | "success" | "failed" | "cancelled";
 
