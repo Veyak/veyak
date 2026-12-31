@@ -477,6 +477,7 @@ extension StepActionPatterns on StepAction {
     TResult Function(StepAction_Goto value)? goto,
     TResult Function(StepAction_Stop value)? stop,
     TResult Function(StepAction_Fail value)? fail,
+    TResult Function(StepAction_Retry value)? retry,
     required TResult orElse(),
   }) {
     final _that = this;
@@ -489,6 +490,8 @@ extension StepActionPatterns on StepAction {
         return stop(_that);
       case StepAction_Fail() when fail != null:
         return fail(_that);
+      case StepAction_Retry() when retry != null:
+        return retry(_that);
       case _:
         return orElse();
     }
@@ -513,6 +516,7 @@ extension StepActionPatterns on StepAction {
     required TResult Function(StepAction_Goto value) goto,
     required TResult Function(StepAction_Stop value) stop,
     required TResult Function(StepAction_Fail value) fail,
+    required TResult Function(StepAction_Retry value) retry,
   }) {
     final _that = this;
     switch (_that) {
@@ -524,6 +528,8 @@ extension StepActionPatterns on StepAction {
         return stop(_that);
       case StepAction_Fail():
         return fail(_that);
+      case StepAction_Retry():
+        return retry(_that);
     }
   }
 
@@ -545,6 +551,7 @@ extension StepActionPatterns on StepAction {
     TResult? Function(StepAction_Goto value)? goto,
     TResult? Function(StepAction_Stop value)? stop,
     TResult? Function(StepAction_Fail value)? fail,
+    TResult? Function(StepAction_Retry value)? retry,
   }) {
     final _that = this;
     switch (_that) {
@@ -556,6 +563,8 @@ extension StepActionPatterns on StepAction {
         return stop(_that);
       case StepAction_Fail() when fail != null:
         return fail(_that);
+      case StepAction_Retry() when retry != null:
+        return retry(_that);
       case _:
         return null;
     }
@@ -579,6 +588,8 @@ extension StepActionPatterns on StepAction {
     TResult Function(String stepId)? goto,
     TResult Function()? stop,
     TResult Function()? fail,
+    TResult Function(int maxAttempts, BigInt delayMs, RetryBackoff? backoff)?
+        retry,
     required TResult orElse(),
   }) {
     final _that = this;
@@ -591,6 +602,8 @@ extension StepActionPatterns on StepAction {
         return stop();
       case StepAction_Fail() when fail != null:
         return fail();
+      case StepAction_Retry() when retry != null:
+        return retry(_that.maxAttempts, _that.delayMs, _that.backoff);
       case _:
         return orElse();
     }
@@ -615,6 +628,9 @@ extension StepActionPatterns on StepAction {
     required TResult Function(String stepId) goto,
     required TResult Function() stop,
     required TResult Function() fail,
+    required TResult Function(
+            int maxAttempts, BigInt delayMs, RetryBackoff? backoff)
+        retry,
   }) {
     final _that = this;
     switch (_that) {
@@ -626,6 +642,8 @@ extension StepActionPatterns on StepAction {
         return stop();
       case StepAction_Fail():
         return fail();
+      case StepAction_Retry():
+        return retry(_that.maxAttempts, _that.delayMs, _that.backoff);
     }
   }
 
@@ -647,6 +665,8 @@ extension StepActionPatterns on StepAction {
     TResult? Function(String stepId)? goto,
     TResult? Function()? stop,
     TResult? Function()? fail,
+    TResult? Function(int maxAttempts, BigInt delayMs, RetryBackoff? backoff)?
+        retry,
   }) {
     final _that = this;
     switch (_that) {
@@ -658,6 +678,8 @@ extension StepActionPatterns on StepAction {
         return stop();
       case StepAction_Fail() when fail != null:
         return fail();
+      case StepAction_Retry() when retry != null:
+        return retry(_that.maxAttempts, _that.delayMs, _that.backoff);
       case _:
         return null;
     }
@@ -787,6 +809,89 @@ class StepAction_Fail extends StepAction {
   @override
   String toString() {
     return 'StepAction.fail()';
+  }
+}
+
+/// @nodoc
+
+class StepAction_Retry extends StepAction {
+  const StepAction_Retry(
+      {required this.maxAttempts, required this.delayMs, this.backoff})
+      : super._();
+
+  final int maxAttempts;
+  final BigInt delayMs;
+  final RetryBackoff? backoff;
+
+  /// Create a copy of StepAction
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  $StepAction_RetryCopyWith<StepAction_Retry> get copyWith =>
+      _$StepAction_RetryCopyWithImpl<StepAction_Retry>(this, _$identity);
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is StepAction_Retry &&
+            (identical(other.maxAttempts, maxAttempts) ||
+                other.maxAttempts == maxAttempts) &&
+            (identical(other.delayMs, delayMs) || other.delayMs == delayMs) &&
+            (identical(other.backoff, backoff) || other.backoff == backoff));
+  }
+
+  @override
+  int get hashCode {
+    return Object.hash(runtimeType, maxAttempts, delayMs, backoff);
+  }
+
+  @override
+  String toString() {
+    return 'StepAction.retry(maxAttempts: $maxAttempts, delayMs: $delayMs, backoff: $backoff)';
+  }
+}
+
+/// @nodoc
+abstract mixin class $StepAction_RetryCopyWith<$Res>
+    implements $StepActionCopyWith<$Res> {
+  factory $StepAction_RetryCopyWith(
+          StepAction_Retry value, $Res Function(StepAction_Retry) _then) =
+      _$StepAction_RetryCopyWithImpl;
+  @useResult
+  $Res call({int maxAttempts, BigInt delayMs, RetryBackoff? backoff});
+}
+
+/// @nodoc
+class _$StepAction_RetryCopyWithImpl<$Res>
+    implements $StepAction_RetryCopyWith<$Res> {
+  _$StepAction_RetryCopyWithImpl(this._self, this._then);
+
+  final StepAction_Retry _self;
+  final $Res Function(StepAction_Retry) _then;
+
+  /// Create a copy of StepAction
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  $Res call({
+    Object? maxAttempts = null,
+    Object? delayMs = null,
+    Object? backoff = freezed,
+  }) {
+    return _then(StepAction_Retry(
+      maxAttempts: null == maxAttempts
+          ? _self.maxAttempts
+          : maxAttempts // ignore: cast_nullable_to_non_nullable
+              as int,
+      delayMs: null == delayMs
+          ? _self.delayMs
+          : delayMs // ignore: cast_nullable_to_non_nullable
+              as BigInt,
+      backoff: freezed == backoff
+          ? _self.backoff
+          : backoff // ignore: cast_nullable_to_non_nullable
+              as RetryBackoff?,
+    ));
   }
 }
 

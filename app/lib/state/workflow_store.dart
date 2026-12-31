@@ -55,6 +55,7 @@ class WorkflowStore extends ChangeNotifier {
         timeoutSecs: BigInt.from(600),
         importScriptVars: true,
         failOnScriptTestFailure: true,
+        inputs: const [],
         createdAt: now,
         updatedAt: now,
       ),
@@ -105,8 +106,8 @@ class WorkflowStore extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
-      lastRun =
-          await api.runWorkflow(workspaceid: workspaceId, workflowid: workflowId);
+      lastRun = await api.runWorkflow(
+          workspaceid: workspaceId, workflowid: workflowId, inputs: const {});
     } catch (e) {
       error = e.toString();
     } finally {

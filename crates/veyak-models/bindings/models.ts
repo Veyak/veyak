@@ -38,6 +38,17 @@ verifySslCertificates: boolean, timeoutMs: bigint, userAgent: string, proxyUrl: 
  */
 workflowRunRetention: number, };
 
+/**
+ * An assertion evaluated after extraction; a failure fails the step
+ * (unless the step's `continue_on_failure`).
+ */
+export type Assertion = { path: string, op: ConditionOp, value?: string, message?: string, };
+
+/**
+ * The recorded outcome of one assertion within a step.
+ */
+export type AssertionResult = { path: string, passed: boolean, actual?: string, message?: string, };
+
 export type AuthConfig = { type: AuthType, basic: BasicAuth | null, bearer: BearerAuth | null, apiKey: ApiKeyAuth | null, };
 
 /**
@@ -66,6 +77,32 @@ export type CollectionTree = { collection: Collection, folders: Array<FolderNode
  * Requests directly under the collection root (no folder).
  */
 requests: Array<RequestItem>, };
+
+/**
+ * A condition over a response or the workflow variables.
+ *
+ * `path` sources:
+ * - `body.*` — legacy dot-path (`body.data.id`) or JSONPath (`$.pools[?(@.name=='x')].id`)
+ * - `header.*` — a response header (case-insensitive)
+ * - `status` — the HTTP status code
+ * - `var.<name>` — a workflow variable
+ */
+export type Condition = { path: string, op: ConditionOp, 
+/**
+ * Right-hand side for comparison ops; unused by exists/empty ops.
+ */
+value?: string, };
+
+/**
+ * Comparison operator for conditions and assertions.
+ */
+export type ConditionOp = "exists" | "not_exists" | "empty" | "not_empty" | "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "contains" | "not_contains" | "matches";
+
+/**
+ * A condition branch: when `when` matches, take `action`. Evaluated in
+ * order, first match wins, BEFORE `on_status`.
+ */
+export type ConditionRule = { when: Condition, action: StepAction, };
 
 export type CookieRow = { id: string, name: string, value: string, domain: string, };
 
@@ -269,20 +306,35 @@ export type RequestBody = { mode: BodyMode | null, raw?: string, formData?: Arra
 
 export type RequestItem = { "type": "http" } & ApiRequest | { "type": "grpc" } & GrpcRequest | { "type": "graphql" } & GraphQlRequest;
 
+/**
+ * Retry backoff strategy.
+ */
+export type RetryBackoff = "fixed" | "exponential";
+
 export type ScriptLanguage = "javascript" | "python" | "go" | "rust";
 
 export type ScriptTestResult = { name: string, passed: boolean, error: string | null, };
 
 /**
+ * Set a workflow variable after a successful step (value may interpolate).
+ */
+export type SetVariable = { name: string, value: string, };
+
+/**
  * A status-code rule: when the step's response status matches `status`,
  * take `action`. `status: 0` matches any status (catch-all).
  */
-export type StatusRule = { status: number, action: StepAction, };
+export type StatusRule = { status: number, action: StepAction, 
+/**
+ * Match a whole status class (2, 3, 4, 5 for 2xx/3xx/4xx/5xx).
+ * Precedence: exact `status` > `status_class` > catch-all (0).
+ */
+statusClass?: number, };
 
 /**
  * What to do after a step's response matches a status rule.
  */
-export type StepAction = "continue" | { "goto": { step_id: string, } } | "stop" | "fail";
+export type StepAction = "continue" | { "goto": { step_id: string, } } | "stop" | "fail" | { "retry": { max_attempts: number, delay_ms: bigint, backoff?: RetryBackoff, } };
 
 /**
  * Maps a response value to a workflow variable.
@@ -325,9 +377,22 @@ status?: number, timeMs: bigint,
  */
 extracted: Array<ExtractedValue>, 
 /**
- * The branch taken: "continue", "goto:<stepId>", "stop", "fail".
+ * The branch taken: "continue", "goto:<stepId>", "stop", "fail",
+ * "retry", "skipped".
  */
-actionTaken: string, error?: string, };
+actionTaken: string, error?: string, 
+/**
+ * Which attempt this execution was (1-based; >1 means a Retry fired).
+ */
+attempt: number, 
+/**
+ * True when the step was skipped by `run_if`.
+ */
+skipped: boolean, 
+/**
+ * Assertion outcomes for this step.
+ */
+assertions: Array<AssertionResult>, };
 
 export type Theme = { $schema: string, id: string, name: string, version: string, description: string, author: string, repository: string, license: string, tags: Array<string>, variant: ThemeVariant, isBuiltin: boolean, tokens: ThemeTokens, };
 
@@ -386,7 +451,17 @@ importScriptVars: boolean,
 /**
  * Fail the step when a pre/post-request script test fails.
  */
-failOnScriptTestFailure: boolean, createdAt: string, updatedAt: string, };
+failOnScriptTestFailure: boolean, 
+/**
+ * Run inputs: overridable at run time, defaults may use built-ins.
+ */
+inputs: Array<WorkflowInput>, createdAt: string, updatedAt: string, };
+
+/**
+ * A workflow run input: overridable at run time, with an optional default
+ * (which may use built-in variables like `{{$shortuuid}}`).
+ */
+export type WorkflowInput = { name: string, default?: string, secret: boolean, description: string, };
 
 /**
  * A node's canvas position in the workflow graph editor.
@@ -398,7 +473,7 @@ export type WorkflowNodePos = { stepId: string, x: number, y: number, };
  */
 export type WorkflowRun = { id: string, workflowId: string, status: WorkflowRunStatus, steps: Array<StepRunResult>, startedAt: string, finishedAt?: string, };
 
-export type WorkflowRunStatus = "running" | "success" | "failed";
+export type WorkflowRunStatus = "running" | "success" | "failed" | "cancelled";
 
 /**
  * One step in a workflow: execute a saved request, extract variables from
@@ -427,7 +502,30 @@ maxVisits: number | null,
  * Per-step HTTP timeout override in milliseconds; falls back to the
  * global settings timeout when unset.
  */
-timeoutMs: bigint | null, };
+timeoutMs: bigint | null, 
+/**
+ * Condition branches evaluated in order BEFORE `on_status`; first
+ * match wins, no match falls through to `on_status`.
+ */
+conditions: Array<ConditionRule>, 
+/**
+ * Assertions evaluated after extraction; any failure fails the step
+ * (unless `continue_on_failure`).
+ */
+expect: Array<Assertion>, 
+/**
+ * Skip the step when this condition is false (recorded as `skipped`).
+ */
+runIf?: Condition, 
+/**
+ * Set workflow variables after a successful step (values may
+ * interpolate), e.g. `pool_created=true`.
+ */
+set: Array<SetVariable>, 
+/**
+ * When true, a failed assertion does not fail the step.
+ */
+continueOnFailure: boolean, };
 
 export type Workspace = { id: string, name: string, createdAt: string, updatedAt: string, };
 

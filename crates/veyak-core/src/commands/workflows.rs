@@ -35,8 +35,9 @@ pub async fn run_workflow(
     state: &CoreState,
     workspace_id: String,
     workflow_id: String,
+    inputs: std::collections::HashMap<String, String>,
 ) -> AppResult<WorkflowRun> {
-    workflow::run_workflow(state, &workspace_id, &workflow_id).await
+    workflow::run_workflow(state, &workspace_id, &workflow_id, inputs, None).await
 }
 
 pub async fn list_workflow_runs(

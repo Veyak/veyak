@@ -18,7 +18,7 @@ Future<Workflow>  saveWorkflow({required Workflow workflow }) => RustLib.instanc
 
 Future<void>  deleteWorkflow({required String workspaceid , required String workflowid }) => RustLib.instance.api.crateApiWorkflowsDeleteWorkflow(workspaceid: workspaceid, workflowid: workflowid);
 
-Future<WorkflowRun>  runWorkflow({required String workspaceid , required String workflowid }) => RustLib.instance.api.crateApiWorkflowsRunWorkflow(workspaceid: workspaceid, workflowid: workflowid);
+Future<WorkflowRun>  runWorkflow({required String workspaceid , required String workflowid , required Map<String, String> inputs }) => RustLib.instance.api.crateApiWorkflowsRunWorkflow(workspaceid: workspaceid, workflowid: workflowid, inputs: inputs);
 
 Future<List<WorkflowRun>>  listWorkflowRuns({required String workspaceid , required String workflowid }) => RustLib.instance.api.crateApiWorkflowsListWorkflowRuns(workspaceid: workspaceid, workflowid: workflowid);
 

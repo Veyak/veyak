@@ -13,11 +13,12 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
+use serde_json_path::JsonPath;
 use veyak_db::{new_id, now_iso};
 use veyak_error::AppResult;
 use veyak_models::{
-    is_secret_variable_name, ExtractedValue, RequestItem, StepAction, StepRunResult, Workflow,
-    WorkflowRun, WorkflowRunStatus,
+    is_secret_variable_name, Assertion, AssertionResult, Condition, ConditionOp, ExtractedValue,
+    RequestItem, RetryBackoff, StepAction, StepRunResult, Workflow, WorkflowRun, WorkflowRunStatus,
 };
 
 use crate::db;
@@ -56,41 +57,207 @@ fn extract_value(response: &veyak_models::ApiResponse, path: &str) -> Option<Str
     })
 }
 
-/// Resolve the next step index from a step's status rules.
-/// Returns `Ok(Some(idx))` to jump, `Ok(None)` to continue to the next step,
-/// or `Err(status)` to stop (Ok = success, Err = fail).
+// ---------------------------------------------------------------------------
+// Conditions, assertions, built-ins
+// ---------------------------------------------------------------------------
+
+/// Built-in variables, evaluated once per run: `{{$uuid}}`,
+/// `{{$shortuuid}}` (8 chars), `{{$timestamp}}` (unix s),
+/// `{{$isoTimestamp}}`, `{{$randomInt}}`.
+fn builtin_variables() -> HashMap<String, String> {
+    let uuid = uuid::Uuid::new_v4().to_string();
+    let short: String = uuid.chars().filter(|c| *c != '-').take(8).collect();
+    let now = chrono::Utc::now();
+    let random_int: u32 = rand::random();
+    HashMap::from([
+        ("$uuid".to_string(), uuid),
+        ("$shortuuid".to_string(), short),
+        ("$timestamp".to_string(), now.timestamp().to_string()),
+        ("$isoTimestamp".to_string(), now.to_rfc3339()),
+        ("$randomInt".to_string(), random_int.to_string()),
+    ])
+}
+
+/// Resolve a condition/assertion path to a JSON value.
+///
+/// - `body.*` — legacy dot-path, or JSONPath when it starts with `$.`
+/// - `$.…` — JSONPath over the response body
+/// - `header.*` — a response header (case-insensitive)
+/// - `status` — the HTTP status code
+/// - `var.<name>` — a workflow variable
+fn resolve_path_json(
+    path: &str,
+    response: Option<&veyak_models::ApiResponse>,
+    vars: &HashMap<String, String>,
+) -> Option<serde_json::Value> {
+    if path == "status" {
+        return response.map(|r| serde_json::Value::from(r.status));
+    }
+    if let Some(name) = path.strip_prefix("var.") {
+        return vars.get(name).map(|v| serde_json::Value::from(v.as_str()));
+    }
+    if let Some(header) = path.strip_prefix("header.") {
+        return response.and_then(|r| {
+            r.headers
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case(header))
+                .map(|(_, v)| serde_json::Value::from(v.as_str()))
+        });
+    }
+    // Body paths.
+    let response = response?;
+    let json: serde_json::Value = serde_json::from_str(&response.body).ok()?;
+    let body_path = path.strip_prefix("body.").unwrap_or(path);
+    if body_path.starts_with("$.") || body_path == "$" {
+        // JSONPath.
+        let parsed = JsonPath::parse(body_path).ok()?;
+        let nodes = parsed.query(&json);
+        return nodes.first().map(|v| (*v).clone());
+    }
+    // Legacy dot-path — keep the exact existing behavior.
+    let mut cur = &json;
+    for part in body_path.split('.') {
+        cur = match cur {
+            serde_json::Value::Object(map) => map.get(part)?,
+            serde_json::Value::Array(arr) => arr.get(part.parse::<usize>().ok()?)?,
+            _ => return None,
+        };
+    }
+    Some(cur.clone())
+}
+
+/// `empty` is defined for null, "", [], {}.
+fn json_is_empty(v: &serde_json::Value) -> bool {
+    match v {
+        serde_json::Value::Null => true,
+        serde_json::Value::String(s) => s.is_empty(),
+        serde_json::Value::Array(a) => a.is_empty(),
+        serde_json::Value::Object(o) => o.is_empty(),
+        _ => false,
+    }
+}
+
+/// Compare two JSON values with an operator. Numbers compare numerically
+/// when both sides parse as numbers.
+fn eval_op(op: ConditionOp, actual: Option<&serde_json::Value>, expected: Option<&str>) -> bool {
+    match op {
+        ConditionOp::Exists => return actual.is_some(),
+        ConditionOp::NotExists => return actual.is_none(),
+        ConditionOp::Empty => return actual.is_none_or(json_is_empty),
+        ConditionOp::NotEmpty => return actual.is_some_and(|v| !json_is_empty(v)),
+        _ => {}
+    }
+    let Some(actual) = actual else { return false };
+    let Some(expected) = expected else {
+        return false;
+    };
+
+    // Numeric comparison when both sides parse.
+    let actual_num = actual
+        .as_str()
+        .and_then(|s| s.parse::<f64>().ok())
+        .or_else(|| actual.as_f64())
+        .or_else(|| actual.as_i64().map(|i| i as f64))
+        .or_else(|| actual.as_u64().map(|u| u as f64))
+        .or_else(|| actual.as_bool().map(|b| if b { 1.0 } else { 0.0 }));
+    let expected_num = expected.parse::<f64>().ok();
+    if let (Some(a), Some(e)) = (actual_num, expected_num) {
+        return match op {
+            ConditionOp::Eq => a == e,
+            ConditionOp::Ne => a != e,
+            ConditionOp::Gt => a > e,
+            ConditionOp::Gte => a >= e,
+            ConditionOp::Lt => a < e,
+            ConditionOp::Lte => a <= e,
+            _ => false,
+        };
+    }
+
+    let actual_str = match actual {
+        serde_json::Value::String(s) => s.clone(),
+        other => other.to_string(),
+    };
+    let actual_str = actual_str.as_str();
+    match op {
+        ConditionOp::Eq => actual_str == expected,
+        ConditionOp::Ne => actual_str != expected,
+        ConditionOp::Gt => actual_str > expected,
+        ConditionOp::Gte => actual_str >= expected,
+        ConditionOp::Lt => actual_str < expected,
+        ConditionOp::Lte => actual_str <= expected,
+        ConditionOp::Contains => actual_str.contains(expected),
+        ConditionOp::NotContains => !actual_str.contains(expected),
+        ConditionOp::Matches => regex::Regex::new(expected)
+            .map(|re| re.is_match(actual_str))
+            .unwrap_or(false),
+        _ => false,
+    }
+}
+
+/// Evaluate a condition against the response and workflow variables.
+fn eval_condition(
+    cond: &Condition,
+    response: Option<&veyak_models::ApiResponse>,
+    vars: &HashMap<String, String>,
+) -> bool {
+    let actual = resolve_path_json(&cond.path, response, vars);
+    eval_op(cond.op, actual.as_ref(), cond.value.as_deref())
+}
+
+/// Evaluate an assertion, recording the outcome.
+fn eval_assertion(
+    assertion: &Assertion,
+    response: Option<&veyak_models::ApiResponse>,
+    vars: &HashMap<String, String>,
+) -> AssertionResult {
+    let actual = resolve_path_json(&assertion.path, response, vars);
+    let passed = eval_op(assertion.op, actual.as_ref(), assertion.value.as_deref());
+    AssertionResult {
+        path: assertion.path.clone(),
+        passed,
+        actual: actual.map(|v| match v {
+            serde_json::Value::String(s) => s,
+            other => other.to_string(),
+        }),
+        message: assertion.message.clone(),
+    }
+}
+
+/// Resolve the branch for a step: condition rules first (in order, first
+/// match wins), then status rules (exact status > status class > catch-all
+/// 0), then the default (continue, or fail on unhandled error status).
 fn resolve_branch(
     step: &veyak_models::WorkflowStep,
-    status: u16,
+    response: &veyak_models::ApiResponse,
+    vars: &HashMap<String, String>,
     steps: &[veyak_models::WorkflowStep],
-    current: usize,
 ) -> (String, Branch) {
+    // Condition rules run before status rules.
+    for rule in &step.conditions {
+        if eval_condition(&rule.when, Some(response), vars) {
+            return action_to_branch(&rule.action, step, steps);
+        }
+    }
+
+    let status = response.status;
     let rule = step
         .on_status
         .iter()
         .find(|r| r.status == status)
-        .or_else(|| step.on_status.iter().find(|r| r.status == 0));
+        .or_else(|| {
+            step.on_status
+                .iter()
+                .find(|r| r.status_class == Some((status / 100) as u8))
+        })
+        .or_else(|| {
+            // Catch-all: status 0 with no class.
+            step.on_status
+                .iter()
+                .find(|r| r.status == 0 && r.status_class.is_none())
+        });
     match rule.map(|r| &r.action) {
-        Some(StepAction::Goto { step_id: target }) => {
-            match steps.iter().position(|s| &s.id == target) {
-                Some(idx) => (format!("goto:{}", steps[idx].name), Branch::Jump(idx)),
-                None => (
-                    format!("goto-missing:{target}"),
-                    Branch::Fail(format!("Goto target step not found: {target}")),
-                ),
-            }
-        }
-        Some(StepAction::Stop) => ("stop".to_string(), Branch::StopOk),
-        Some(StepAction::Fail) => (
-            "fail".to_string(),
-            Branch::Fail(format!("Step '{}' failed with status {status}", step.name)),
-        ),
-        Some(StepAction::Continue) => {
-            let _ = current;
-            ("continue".to_string(), Branch::Next)
-        }
+        Some(action) => action_to_branch(action, step, steps),
         None => {
-            let _ = current;
             if status >= 400 {
                 // No rule matched an error status: fail the run instead of
                 // silently continuing — a failed step must stop the flow.
@@ -108,11 +275,51 @@ fn resolve_branch(
     }
 }
 
+/// Map a step action to a branch.
+fn action_to_branch(
+    action: &StepAction,
+    step: &veyak_models::WorkflowStep,
+    steps: &[veyak_models::WorkflowStep],
+) -> (String, Branch) {
+    match action {
+        StepAction::Goto { step_id: target } => match steps.iter().position(|s| &s.id == target) {
+            Some(idx) => (format!("goto:{}", steps[idx].name), Branch::Jump(idx)),
+            None => (
+                format!("goto-missing:{target}"),
+                Branch::Fail(format!("Goto target step not found: {target}")),
+            ),
+        },
+        StepAction::Stop => ("stop".to_string(), Branch::StopOk),
+        StepAction::Fail => (
+            "fail".to_string(),
+            Branch::Fail(format!("Step '{}' failed", step.name)),
+        ),
+        StepAction::Continue => ("continue".to_string(), Branch::Next),
+        StepAction::Retry {
+            max_attempts,
+            delay_ms,
+            backoff,
+        } => (
+            "retry".to_string(),
+            Branch::Retry {
+                max_attempts: *max_attempts,
+                delay_ms: *delay_ms,
+                backoff: *backoff,
+            },
+        ),
+    }
+}
+
 enum Branch {
     Next,
     Jump(usize),
     StopOk,
     Fail(String),
+    Retry {
+        max_attempts: u32,
+        delay_ms: u64,
+        backoff: Option<RetryBackoff>,
+    },
 }
 
 /// Default per-step visit cap when `max_visits` is unset.
@@ -206,10 +413,15 @@ fn unresolved_placeholder(
 }
 
 /// Execute a workflow end-to-end and persist the run record.
+///
+/// `inputs` override the workflow's declared input defaults; `cancel` (when
+/// provided) aborts in-flight requests and retry delays.
 pub async fn run_workflow(
     state: &CoreState,
     workspace_id: &str,
     workflow_id: &str,
+    inputs: HashMap<String, String>,
+    cancel: Option<tokio_util::sync::CancellationToken>,
 ) -> AppResult<WorkflowRun> {
     let workflow = db::workflows::get_workflow(&state.data_dir, workspace_id, workflow_id)?;
     let mut run = WorkflowRun {
@@ -221,10 +433,27 @@ pub async fn run_workflow(
         finished_at: None,
     };
 
+    // Variable map: built-ins < environment < input defaults < input
+    // overrides < accumulated workflow variables (extractions, script
+    // updates, set). Built-ins are evaluated once per run.
+    let mut vars = builtin_variables();
+    for input in &workflow.inputs {
+        if let Some(default) = &input.default {
+            // Defaults may use built-ins.
+            vars.insert(
+                input.name.clone(),
+                db::environments::interpolate(default, &vars),
+            );
+        }
+    }
+    for (k, v) in inputs {
+        vars.insert(k, v);
+    }
+
     let run_started = std::time::Instant::now();
     let run_timeout = Duration::from_secs(workflow.timeout_secs);
-    let mut vars: HashMap<String, String> = HashMap::new();
     let mut visits: HashMap<String, u32> = HashMap::new();
+    let mut attempts: HashMap<String, u32> = HashMap::new();
     let mut idx = 0usize;
 
     while idx < workflow.steps.len() {
@@ -242,6 +471,26 @@ pub async fn run_workflow(
 
         let step = &workflow.steps[idx];
 
+        // run_if: skip the step when the condition is false.
+        if let Some(cond) = &step.run_if {
+            if !eval_condition(cond, None, &vars) {
+                run.steps.push(StepRunResult {
+                    step_id: step.id.clone(),
+                    step_name: step.name.clone(),
+                    status: None,
+                    time_ms: 0,
+                    extracted: Vec::new(),
+                    action_taken: "skipped".to_string(),
+                    error: None,
+                    attempt: 1,
+                    skipped: true,
+                    assertions: Vec::new(),
+                });
+                idx += 1;
+                continue;
+            }
+        }
+
         // Per-step loop guard — names the looping step.
         let visit = visits.entry(step.id.clone()).or_insert(0);
         *visit += 1;
@@ -258,11 +507,15 @@ pub async fn run_workflow(
                     "Step '{}' exceeded its visit limit ({max_visits}) — possible goto loop",
                     step.name
                 )),
+                attempt: 1,
+                skipped: false,
+                assertions: Vec::new(),
             });
             run.status = WorkflowRunStatus::Failed;
             break;
         }
 
+        let attempt = *attempts.get(&step.id).unwrap_or(&0) + 1;
         let mut result = StepRunResult {
             step_id: step.id.clone(),
             step_name: step.name.clone(),
@@ -271,6 +524,9 @@ pub async fn run_workflow(
             extracted: Vec::new(),
             action_taken: "continue".to_string(),
             error: None,
+            attempt,
+            skipped: false,
+            assertions: Vec::new(),
         };
 
         // Load the request for this step.
@@ -314,7 +570,24 @@ pub async fn run_workflow(
             timeout_ms: step.timeout_ms,
         };
         let started = std::time::Instant::now();
-        match http::send_request_with(state, request, overrides).await {
+        let send = http::send_request_with(state, request, overrides);
+        let send = match &cancel {
+            Some(token) => {
+                tokio::select! {
+                    res = send => res,
+                    _ = token.cancelled() => {
+                        result.time_ms = started.elapsed().as_millis() as i64;
+                        result.error = Some("Cancelled".to_string());
+                        result.action_taken = "fail".into();
+                        run.steps.push(result);
+                        run.status = WorkflowRunStatus::Cancelled;
+                        break;
+                    }
+                }
+            }
+            None => send.await,
+        };
+        match send {
             Ok(response) => {
                 result.status = Some(response.status);
                 result.time_ms = started.elapsed().as_millis() as i64;
@@ -382,20 +655,100 @@ pub async fn run_workflow(
                     break;
                 }
 
-                let (label, branch) = resolve_branch(step, response.status, &workflow.steps, idx);
+                // Assertions run after extraction.
+                if !step.expect.is_empty() {
+                    result.assertions = step
+                        .expect
+                        .iter()
+                        .map(|a| eval_assertion(a, Some(&response), &vars))
+                        .collect();
+                    let failed: Vec<&AssertionResult> =
+                        result.assertions.iter().filter(|a| !a.passed).collect();
+                    if !failed.is_empty() && !step.continue_on_failure {
+                        result.error = Some(format!(
+                            "Assertion(s) failed: {}",
+                            failed
+                                .iter()
+                                .map(|a| a.message.clone().unwrap_or_else(|| a.path.clone()))
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        ));
+                        result.action_taken = "fail".into();
+                        run.steps.push(result);
+                        run.status = WorkflowRunStatus::Failed;
+                        break;
+                    }
+                }
+
+                // set: workflow variables after a successful step.
+                for set in &step.set {
+                    vars.insert(
+                        set.name.clone(),
+                        db::environments::interpolate(&set.value, &vars),
+                    );
+                }
+
+                let (label, branch) = resolve_branch(step, &response, &vars, &workflow.steps);
                 result.action_taken = label;
-                run.steps.push(result);
                 match branch {
-                    Branch::Next => idx += 1,
-                    Branch::Jump(target) => idx = target,
+                    Branch::Next => {
+                        run.steps.push(result);
+                        idx += 1;
+                    }
+                    Branch::Jump(target) => {
+                        run.steps.push(result);
+                        idx = target;
+                    }
                     Branch::StopOk => {
+                        run.steps.push(result);
                         run.status = WorkflowRunStatus::Success;
                         break;
                     }
                     Branch::Fail(msg) => {
+                        run.steps.push(result);
                         run.status = WorkflowRunStatus::Failed;
                         run.steps.last_mut().unwrap().error = Some(msg);
                         break;
+                    }
+                    Branch::Retry {
+                        max_attempts,
+                        delay_ms,
+                        backoff,
+                    } => {
+                        if attempt >= max_attempts {
+                            result.error = Some(format!(
+                                "Step '{}' exhausted {max_attempts} attempt(s)",
+                                step.name
+                            ));
+                            result.action_taken = "fail".into();
+                            run.steps.push(result);
+                            run.status = WorkflowRunStatus::Failed;
+                            break;
+                        }
+                        attempts.insert(step.id.clone(), attempt);
+                        run.steps.push(result);
+                        // Cancellable delay, with optional exponential backoff
+                        // (delay * 2^(attempt-1), capped at 30s).
+                        let delay = match backoff {
+                            Some(RetryBackoff::Exponential) => delay_ms
+                                .saturating_mul(1u64 << (attempt - 1).min(5))
+                                .min(30_000),
+                            _ => delay_ms,
+                        };
+                        let sleep = tokio::time::sleep(Duration::from_millis(delay));
+                        match &cancel {
+                            Some(token) => {
+                                tokio::select! {
+                                    _ = sleep => {}
+                                    _ = token.cancelled() => {
+                                        run.status = WorkflowRunStatus::Cancelled;
+                                        break;
+                                    }
+                                }
+                            }
+                            None => sleep.await,
+                        }
+                        // Re-run the SAME step: idx unchanged.
                     }
                 }
             }
@@ -520,15 +873,297 @@ mod tests {
             on_status: rules,
             max_visits: None,
             timeout_ms: None,
+            conditions: Vec::new(),
+            expect: Vec::new(),
+            run_if: None,
+            set: Vec::new(),
+            continue_on_failure: false,
         }
+    }
+
+    fn resp(status: u16) -> ApiResponse {
+        response(status, "{}")
+    }
+
+    fn branch_of(step: &WorkflowStep, status: u16, steps: &[WorkflowStep]) -> (String, Branch) {
+        resolve_branch(step, &resp(status), &HashMap::new(), steps)
     }
 
     #[test]
     fn branch_defaults_to_continue() {
         let steps = vec![step("a", vec![]), step("b", vec![])];
-        let (label, branch) = resolve_branch(&steps[0], 200, &steps, 0);
+        let (label, branch) = branch_of(&steps[0], 200, &steps);
         assert_eq!(label, "continue");
         assert!(matches!(branch, Branch::Next));
+    }
+
+    fn cond(path: &str, op: ConditionOp, value: Option<&str>) -> Condition {
+        Condition {
+            path: path.into(),
+            op,
+            value: value.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn condition_ops_cover_empty_numeric_and_regex() {
+        let resp = response(
+            200,
+            r#"{"pools":[],"name":"vol-1","count":3,"tags":["a","b"],"obj":{},"token":"abc-123"}"#,
+        );
+        let vars = HashMap::from([("pool_created".to_string(), "true".to_string())]);
+        let r = Some(&resp);
+        let v = &vars;
+
+        // exists / not_exists
+        assert!(eval_condition(
+            &cond("body.name", ConditionOp::Exists, None),
+            r,
+            v
+        ));
+        assert!(eval_condition(
+            &cond("body.missing", ConditionOp::NotExists, None),
+            r,
+            v
+        ));
+        // empty / not_empty: null, "", [], {}
+        assert!(eval_condition(
+            &cond("body.pools", ConditionOp::Empty, None),
+            r,
+            v
+        ));
+        assert!(eval_condition(
+            &cond("body.obj", ConditionOp::Empty, None),
+            r,
+            v
+        ));
+        assert!(eval_condition(
+            &cond("body.missing", ConditionOp::Empty, None),
+            r,
+            v
+        ));
+        assert!(eval_condition(
+            &cond("body.name", ConditionOp::NotEmpty, None),
+            r,
+            v
+        ));
+        // eq / ne, string and numeric
+        assert!(eval_condition(
+            &cond("body.name", ConditionOp::Eq, Some("vol-1")),
+            r,
+            v
+        ));
+        assert!(eval_condition(
+            &cond("body.count", ConditionOp::Eq, Some("3")),
+            r,
+            v
+        ));
+        assert!(eval_condition(
+            &cond("body.count", ConditionOp::Ne, Some("4")),
+            r,
+            v
+        ));
+        // numeric ordering
+        assert!(eval_condition(
+            &cond("body.count", ConditionOp::Gt, Some("2")),
+            r,
+            v
+        ));
+        assert!(eval_condition(
+            &cond("body.count", ConditionOp::Gte, Some("3")),
+            r,
+            v
+        ));
+        assert!(eval_condition(
+            &cond("body.count", ConditionOp::Lt, Some("4")),
+            r,
+            v
+        ));
+        assert!(eval_condition(
+            &cond("body.count", ConditionOp::Lte, Some("3")),
+            r,
+            v
+        ));
+        // contains / not_contains
+        assert!(eval_condition(
+            &cond("body.name", ConditionOp::Contains, Some("vol")),
+            r,
+            v
+        ));
+        assert!(eval_condition(
+            &cond("body.name", ConditionOp::NotContains, Some("xyz")),
+            r,
+            v
+        ));
+        // matches (regex)
+        assert!(eval_condition(
+            &cond("body.token", ConditionOp::Matches, Some(r"^abc-\d+$")),
+            r,
+            v
+        ));
+        // status and var sources
+        assert!(eval_condition(
+            &cond("status", ConditionOp::Eq, Some("200")),
+            r,
+            v
+        ));
+        assert!(eval_condition(
+            &cond("var.pool_created", ConditionOp::Eq, Some("true")),
+            r,
+            v
+        ));
+        assert!(eval_condition(
+            &cond("var.missing", ConditionOp::NotExists, None),
+            r,
+            v
+        ));
+    }
+
+    #[test]
+    fn condition_body_supports_jsonpath_and_legacy_dotpath() {
+        let resp = response(
+            200,
+            r#"{"pools":[{"name":"alpha","id":1},{"name":"beta","id":2}],"data":{"id":42}}"#,
+        );
+        let r = Some(&resp);
+        let v = &HashMap::new();
+
+        // JSONPath with a filter predicate.
+        assert!(eval_condition(
+            &cond("$.pools[?(@.name=='beta')].id", ConditionOp::Eq, Some("2")),
+            r,
+            v
+        ));
+        // JSONPath existence.
+        assert!(eval_condition(
+            &cond("$.pools[?(@.name=='alpha')]", ConditionOp::Exists, None),
+            r,
+            v
+        ));
+        // Legacy dot-path still works exactly as before.
+        assert!(eval_condition(
+            &cond("body.data.id", ConditionOp::Eq, Some("42")),
+            r,
+            v
+        ));
+        assert!(eval_condition(
+            &cond("body.pools.0.name", ConditionOp::Eq, Some("alpha")),
+            r,
+            v
+        ));
+    }
+
+    #[test]
+    fn builtin_variables_are_present_and_shaped() {
+        let vars = builtin_variables();
+        let uuid = vars.get("$uuid").unwrap();
+        assert_eq!(uuid.len(), 36);
+        assert_eq!(vars.get("$shortuuid").unwrap().len(), 8);
+        assert!(vars.get("$timestamp").unwrap().parse::<i64>().is_ok());
+        assert!(vars.get("$isoTimestamp").unwrap().contains('T'));
+        assert!(vars.get("$randomInt").unwrap().parse::<u32>().is_ok());
+    }
+
+    #[test]
+    fn status_class_matches_before_catch_all() {
+        let steps = vec![step(
+            "a",
+            vec![
+                StatusRule {
+                    status: 0,
+                    status_class: Some(2),
+                    action: StepAction::Stop,
+                },
+                StatusRule {
+                    status: 0,
+                    status_class: None,
+                    action: StepAction::Fail,
+                },
+            ],
+        )];
+        // 201 matches the 2xx class, not the catch-all.
+        let (_, branch) = branch_of(&steps[0], 201, &steps);
+        assert!(matches!(branch, Branch::StopOk));
+        // 404 falls through the class to the catch-all.
+        let (_, branch) = branch_of(&steps[0], 404, &steps);
+        assert!(matches!(branch, Branch::Fail(_)));
+    }
+
+    #[test]
+    fn exact_status_beats_class() {
+        let steps = vec![step(
+            "a",
+            vec![
+                StatusRule {
+                    status: 200,
+                    status_class: None,
+                    action: StepAction::Stop,
+                },
+                StatusRule {
+                    status: 0,
+                    status_class: Some(2),
+                    action: StepAction::Fail,
+                },
+            ],
+        )];
+        let (_, branch) = branch_of(&steps[0], 200, &steps);
+        assert!(matches!(branch, Branch::StopOk));
+    }
+
+    #[test]
+    fn condition_rules_run_before_status_rules() {
+        let mut s = step(
+            "a",
+            vec![StatusRule {
+                status: 200,
+                status_class: None,
+                action: StepAction::Fail,
+            }],
+        );
+        s.conditions = vec![veyak_models::ConditionRule {
+            when: cond("body.ok", ConditionOp::Eq, Some("true")),
+            action: StepAction::Stop,
+        }];
+        let steps = vec![s];
+        // The condition matches, so the 200 status rule (Fail) never fires.
+        let (label, branch) = resolve_branch(
+            &steps[0],
+            &response(200, r#"{"ok":true}"#),
+            &HashMap::new(),
+            &steps,
+        );
+        assert_eq!(label, "stop");
+        assert!(matches!(branch, Branch::StopOk));
+    }
+
+    #[test]
+    fn retry_action_maps_to_retry_branch() {
+        let steps = vec![step(
+            "a",
+            vec![StatusRule {
+                status: 202,
+                status_class: None,
+                action: StepAction::Retry {
+                    max_attempts: 5,
+                    delay_ms: 100,
+                    backoff: Some(RetryBackoff::Exponential),
+                },
+            }],
+        )];
+        let (label, branch) = branch_of(&steps[0], 202, &steps);
+        assert_eq!(label, "retry");
+        match branch {
+            Branch::Retry {
+                max_attempts,
+                delay_ms,
+                backoff,
+            } => {
+                assert_eq!(max_attempts, 5);
+                assert_eq!(delay_ms, 100);
+                assert_eq!(backoff, Some(RetryBackoff::Exponential));
+            }
+            _ => panic!("expected retry branch"),
+        }
     }
 
     fn request_with(url: &str, header_val: &str) -> veyak_models::ApiRequest {
@@ -597,7 +1232,7 @@ mod tests {
     fn branch_unhandled_error_status_fails_the_run() {
         let steps = vec![step("a", vec![]), step("b", vec![])];
         // No rule matches a 500: the run must stop instead of continuing.
-        let (label, branch) = resolve_branch(&steps[0], 500, &steps, 0);
+        let (label, branch) = branch_of(&steps[0], 500, &steps);
         assert_eq!(label, "fail");
         assert!(matches!(branch, Branch::Fail(_)));
         // An explicit catch-all continue still wins over the default.
@@ -606,12 +1241,13 @@ mod tests {
                 "a",
                 vec![StatusRule {
                     status: 0,
+                    status_class: None,
                     action: StepAction::Continue,
                 }],
             ),
             step("b", vec![]),
         ];
-        let (_, branch) = resolve_branch(&steps[0], 500, &steps, 0);
+        let (_, branch) = branch_of(&steps[0], 500, &steps);
         assert!(matches!(branch, Branch::Next));
     }
 
@@ -623,12 +1259,14 @@ mod tests {
                 vec![
                     StatusRule {
                         status: 401,
+                        status_class: None,
                         action: StepAction::Goto {
                             step_id: "login".into(),
                         },
                     },
                     StatusRule {
                         status: 0,
+                        status_class: None,
                         action: StepAction::Continue,
                     },
                 ],
@@ -636,10 +1274,10 @@ mod tests {
             step("login", vec![]),
         ];
         // Exact match wins.
-        let (_, branch) = resolve_branch(&steps[0], 401, &steps, 0);
+        let (_, branch) = branch_of(&steps[0], 401, &steps);
         assert!(matches!(branch, Branch::Jump(1)));
         // Catch-all (status 0) matches anything else.
-        let (_, branch) = resolve_branch(&steps[0], 200, &steps, 0);
+        let (_, branch) = branch_of(&steps[0], 200, &steps);
         assert!(matches!(branch, Branch::Next));
     }
 
@@ -650,17 +1288,19 @@ mod tests {
             vec![
                 StatusRule {
                     status: 200,
+                    status_class: None,
                     action: StepAction::Stop,
                 },
                 StatusRule {
                     status: 500,
+                    status_class: None,
                     action: StepAction::Fail,
                 },
             ],
         )];
-        let (_, branch) = resolve_branch(&steps[0], 200, &steps, 0);
+        let (_, branch) = branch_of(&steps[0], 200, &steps);
         assert!(matches!(branch, Branch::StopOk));
-        let (_, branch) = resolve_branch(&steps[0], 500, &steps, 0);
+        let (_, branch) = branch_of(&steps[0], 500, &steps);
         assert!(matches!(branch, Branch::Fail(_)));
     }
 
@@ -670,12 +1310,13 @@ mod tests {
             "a",
             vec![StatusRule {
                 status: 200,
+                status_class: None,
                 action: StepAction::Goto {
                     step_id: "nope".into(),
                 },
             }],
         )];
-        let (_, branch) = resolve_branch(&steps[0], 200, &steps, 0);
+        let (_, branch) = branch_of(&steps[0], 200, &steps);
         assert!(matches!(branch, Branch::Fail(_)));
     }
 
@@ -690,6 +1331,7 @@ mod tests {
                 "a",
                 vec![StatusRule {
                     status: 200,
+                    status_class: None,
                     action: StepAction::Goto {
                         step_id: "ghost".into(),
                     },
@@ -700,6 +1342,7 @@ mod tests {
             timeout_secs: 600,
             import_script_vars: true,
             fail_on_script_test_failure: true,
+            inputs: Vec::new(),
             created_at: String::new(),
             updated_at: String::new(),
         };
@@ -723,6 +1366,7 @@ mod tests {
             timeout_secs: 600,
             import_script_vars: true,
             fail_on_script_test_failure: true,
+            inputs: Vec::new(),
             created_at: String::new(),
             updated_at: String::new(),
         };

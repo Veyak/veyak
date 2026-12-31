@@ -10,7 +10,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'veyak_models.freezed.dart';
 
             // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `GraphQlSubscriptionEvent`, `GrpcStreamEvent`, `PkceSession`, `PluginHook`, `PluginManifest`, `PluginRecord`, `ProtoFile`, `WsEvent`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from_str`, `from_str`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl_concrete`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `decl`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `docs`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from_str`, `from_str`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `ident`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline_flattened`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `inline`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `name`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `output_path`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_dependencies`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`, `visit_generics`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `as_reqwest`, `as_reqwest`, `as_str`, `as_str`, `collection_id`, `folder_id`, `id`
 
 
@@ -361,6 +361,61 @@ final int workflowRunRetention;
 
             }
 
+/// An assertion evaluated after extraction; a failure fails the step
+/// (unless the step's `continue_on_failure`).
+class Assertion  {
+                final String path;
+final ConditionOp op;
+final String? value;
+final String? message;
+
+                const Assertion({required this.path ,required this.op ,this.value ,this.message ,});
+
+
+
+
+
+        @override
+        int get hashCode => path.hashCode^op.hashCode^value.hashCode^message.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is Assertion &&
+                runtimeType == other.runtimeType
+                && path == other.path&& op == other.op&& value == other.value&& message == other.message;
+
+            }
+
+/// The recorded outcome of one assertion within a step.
+class AssertionResult  {
+                final String path;
+final bool passed;
+final String? actual;
+final String? message;
+
+                const AssertionResult({required this.path ,required this.passed ,this.actual ,this.message ,});
+
+
+
+
+
+        @override
+        int get hashCode => path.hashCode^passed.hashCode^actual.hashCode^message.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is AssertionResult &&
+                runtimeType == other.runtimeType
+                && path == other.path&& passed == other.passed&& actual == other.actual&& message == other.message;
+
+            }
+
 class AuthConfig  {
                 final AuthType authType;
 final BasicAuth? basic;
@@ -565,6 +620,85 @@ final List<RequestItem> requests;
             other is CollectionTree &&
                 runtimeType == other.runtimeType
                 && collection == other.collection&& folders == other.folders&& requests == other.requests;
+
+            }
+
+/// A condition over a response or the workflow variables.
+///
+/// `path` sources:
+/// - `body.*` — legacy dot-path (`body.data.id`) or JSONPath (`$.pools[?(@.name=='x')].id`)
+/// - `header.*` — a response header (case-insensitive)
+/// - `status` — the HTTP status code
+/// - `var.<name>` — a workflow variable
+class Condition  {
+                final String path;
+final ConditionOp op;
+/// Right-hand side for comparison ops; unused by exists/empty ops.
+final String? value;
+
+                const Condition({required this.path ,required this.op ,this.value ,});
+
+
+
+
+
+        @override
+        int get hashCode => path.hashCode^op.hashCode^value.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is Condition &&
+                runtimeType == other.runtimeType
+                && path == other.path&& op == other.op&& value == other.value;
+
+            }
+
+/// Comparison operator for conditions and assertions.
+enum ConditionOp {
+                    exists,
+notExists,
+empty,
+notEmpty,
+eq,
+ne,
+gt,
+gte,
+lt,
+lte,
+contains,
+notContains,
+/// Regex match.
+matches,
+                    ;
+                    
+                }
+
+/// A condition branch: when `when` matches, take `action`. Evaluated in
+/// order, first match wins, BEFORE `on_status`.
+class ConditionRule  {
+                final Condition when;
+final StepAction action;
+
+                const ConditionRule({required this.when ,required this.action ,});
+
+
+
+
+
+        @override
+        int get hashCode => when.hashCode^action.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is ConditionRule &&
+                runtimeType == other.runtimeType
+                && when == other.when&& action == other.action;
 
             }
 
@@ -1317,6 +1451,15 @@ final List<UploadedFile>? files;
 
                 }
 
+/// Retry backoff strategy.
+enum RetryBackoff {
+                    fixed,
+/// delay * 2^(attempt-1), capped at 30s.
+exponential,
+                    ;
+                    
+                }
+
 enum ScriptLanguage {
                     javascript,
 python,
@@ -1353,20 +1496,48 @@ final String? error;
 
             }
 
-/// A status-code rule: when the step's response status matches `status`,
-/// take `action`. `status: 0` matches any status (catch-all).
-class StatusRule  {
-                final int status;
-final StepAction action;
+/// Set a workflow variable after a successful step (value may interpolate).
+class SetVariable  {
+                final String name;
+final String value;
 
-                const StatusRule({required this.status ,required this.action ,});
+                const SetVariable({required this.name ,required this.value ,});
 
 
 
 
 
         @override
-        int get hashCode => status.hashCode^action.hashCode;
+        int get hashCode => name.hashCode^value.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is SetVariable &&
+                runtimeType == other.runtimeType
+                && name == other.name&& value == other.value;
+
+            }
+
+/// A status-code rule: when the step's response status matches `status`,
+/// take `action`. `status: 0` matches any status (catch-all).
+class StatusRule  {
+                final int status;
+final StepAction action;
+/// Match a whole status class (2, 3, 4, 5 for 2xx/3xx/4xx/5xx).
+/// Precedence: exact `status` > `status_class` > catch-all (0).
+final int? statusClass;
+
+                const StatusRule({required this.status ,required this.action ,this.statusClass ,});
+
+
+
+
+
+        @override
+        int get hashCode => status.hashCode^action.hashCode^statusClass.hashCode;
 
 
 
@@ -1375,7 +1546,7 @@ final StepAction action;
             identical(this, other) ||
             other is StatusRule &&
                 runtimeType == other.runtimeType
-                && status == other.status&& action == other.action;
+                && status == other.status&& action == other.action&& statusClass == other.statusClass;
 
             }
 
@@ -1391,6 +1562,8 @@ const factory StepAction.goto({   required String stepId , }) = StepAction_Goto;
 const factory StepAction.stop() = StepAction_Stop;
  /// Stop the workflow, marking it failed.
 const factory StepAction.fail() = StepAction_Fail;
+ /// Re-run the SAME step after a delay, up to `max_attempts` times.
+const factory StepAction.retry({   required int maxAttempts ,  required BigInt delayMs ,  RetryBackoff? backoff , }) = StepAction_Retry;
 
                     
 
@@ -1442,18 +1615,25 @@ final int? status;
 final PlatformInt64 timeMs;
 /// Variables extracted by this step: (name, value).
 final List<ExtractedValue> extracted;
-/// The branch taken: "continue", "goto:<stepId>", "stop", "fail".
+/// The branch taken: "continue", "goto:<stepId>", "stop", "fail",
+/// "retry", "skipped".
 final String actionTaken;
 final String? error;
+/// Which attempt this execution was (1-based; >1 means a Retry fired).
+final int attempt;
+/// True when the step was skipped by `run_if`.
+final bool skipped;
+/// Assertion outcomes for this step.
+final List<AssertionResult> assertions;
 
-                const StepRunResult({required this.stepId ,required this.stepName ,this.status ,required this.timeMs ,required this.extracted ,required this.actionTaken ,this.error ,});
+                const StepRunResult({required this.stepId ,required this.stepName ,this.status ,required this.timeMs ,required this.extracted ,required this.actionTaken ,this.error ,required this.attempt ,required this.skipped ,required this.assertions ,});
 
 
 
 
 
         @override
-        int get hashCode => stepId.hashCode^stepName.hashCode^status.hashCode^timeMs.hashCode^extracted.hashCode^actionTaken.hashCode^error.hashCode;
+        int get hashCode => stepId.hashCode^stepName.hashCode^status.hashCode^timeMs.hashCode^extracted.hashCode^actionTaken.hashCode^error.hashCode^attempt.hashCode^skipped.hashCode^assertions.hashCode;
 
 
 
@@ -1462,7 +1642,7 @@ final String? error;
             identical(this, other) ||
             other is StepRunResult &&
                 runtimeType == other.runtimeType
-                && stepId == other.stepId&& stepName == other.stepName&& status == other.status&& timeMs == other.timeMs&& extracted == other.extracted&& actionTaken == other.actionTaken&& error == other.error;
+                && stepId == other.stepId&& stepName == other.stepName&& status == other.status&& timeMs == other.timeMs&& extracted == other.extracted&& actionTaken == other.actionTaken&& error == other.error&& attempt == other.attempt&& skipped == other.skipped&& assertions == other.assertions;
 
             }
 
@@ -1710,17 +1890,19 @@ final BigInt timeoutSecs;
 final bool importScriptVars;
 /// Fail the step when a pre/post-request script test fails.
 final bool failOnScriptTestFailure;
+/// Run inputs: overridable at run time, defaults may use built-ins.
+final List<WorkflowInput> inputs;
 final String createdAt;
 final String updatedAt;
 
-                const Workflow({required this.id ,required this.workspaceId ,required this.name ,required this.description ,required this.steps ,required this.layout ,required this.strictVariables ,required this.timeoutSecs ,required this.importScriptVars ,required this.failOnScriptTestFailure ,required this.createdAt ,required this.updatedAt ,});
+                const Workflow({required this.id ,required this.workspaceId ,required this.name ,required this.description ,required this.steps ,required this.layout ,required this.strictVariables ,required this.timeoutSecs ,required this.importScriptVars ,required this.failOnScriptTestFailure ,required this.inputs ,required this.createdAt ,required this.updatedAt ,});
 
 
 
 
 
         @override
-        int get hashCode => id.hashCode^workspaceId.hashCode^name.hashCode^description.hashCode^steps.hashCode^layout.hashCode^strictVariables.hashCode^timeoutSecs.hashCode^importScriptVars.hashCode^failOnScriptTestFailure.hashCode^createdAt.hashCode^updatedAt.hashCode;
+        int get hashCode => id.hashCode^workspaceId.hashCode^name.hashCode^description.hashCode^steps.hashCode^layout.hashCode^strictVariables.hashCode^timeoutSecs.hashCode^importScriptVars.hashCode^failOnScriptTestFailure.hashCode^inputs.hashCode^createdAt.hashCode^updatedAt.hashCode;
 
 
 
@@ -1729,7 +1911,35 @@ final String updatedAt;
             identical(this, other) ||
             other is Workflow &&
                 runtimeType == other.runtimeType
-                && id == other.id&& workspaceId == other.workspaceId&& name == other.name&& description == other.description&& steps == other.steps&& layout == other.layout&& strictVariables == other.strictVariables&& timeoutSecs == other.timeoutSecs&& importScriptVars == other.importScriptVars&& failOnScriptTestFailure == other.failOnScriptTestFailure&& createdAt == other.createdAt&& updatedAt == other.updatedAt;
+                && id == other.id&& workspaceId == other.workspaceId&& name == other.name&& description == other.description&& steps == other.steps&& layout == other.layout&& strictVariables == other.strictVariables&& timeoutSecs == other.timeoutSecs&& importScriptVars == other.importScriptVars&& failOnScriptTestFailure == other.failOnScriptTestFailure&& inputs == other.inputs&& createdAt == other.createdAt&& updatedAt == other.updatedAt;
+
+            }
+
+/// A workflow run input: overridable at run time, with an optional default
+/// (which may use built-in variables like `{{$shortuuid}}`).
+class WorkflowInput  {
+                final String name;
+final String? default_;
+final bool secret;
+final String description;
+
+                const WorkflowInput({required this.name ,this.default_ ,required this.secret ,required this.description ,});
+
+
+
+
+
+        @override
+        int get hashCode => name.hashCode^default_.hashCode^secret.hashCode^description.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is WorkflowInput &&
+                runtimeType == other.runtimeType
+                && name == other.name&& default_ == other.default_&& secret == other.secret&& description == other.description;
 
             }
 
@@ -1792,6 +2002,7 @@ enum WorkflowRunStatus {
                     running,
 success,
 failed,
+cancelled,
                     ;
                     
                 }
@@ -1814,15 +2025,28 @@ final int? maxVisits;
 /// Per-step HTTP timeout override in milliseconds; falls back to the
 /// global settings timeout when unset.
 final BigInt? timeoutMs;
+/// Condition branches evaluated in order BEFORE `on_status`; first
+/// match wins, no match falls through to `on_status`.
+final List<ConditionRule> conditions;
+/// Assertions evaluated after extraction; any failure fails the step
+/// (unless `continue_on_failure`).
+final List<Assertion> expect;
+/// Skip the step when this condition is false (recorded as `skipped`).
+final Condition? runIf;
+/// Set workflow variables after a successful step (values may
+/// interpolate), e.g. `pool_created=true`.
+final List<SetVariable> set_;
+/// When true, a failed assertion does not fail the step.
+final bool continueOnFailure;
 
-                const WorkflowStep({required this.id ,required this.name ,required this.requestId ,required this.extract ,required this.onStatus ,this.maxVisits ,this.timeoutMs ,});
+                const WorkflowStep({required this.id ,required this.name ,required this.requestId ,required this.extract ,required this.onStatus ,this.maxVisits ,this.timeoutMs ,required this.conditions ,required this.expect ,this.runIf ,required this.set_ ,required this.continueOnFailure ,});
 
 
 
 
 
         @override
-        int get hashCode => id.hashCode^name.hashCode^requestId.hashCode^extract.hashCode^onStatus.hashCode^maxVisits.hashCode^timeoutMs.hashCode;
+        int get hashCode => id.hashCode^name.hashCode^requestId.hashCode^extract.hashCode^onStatus.hashCode^maxVisits.hashCode^timeoutMs.hashCode^conditions.hashCode^expect.hashCode^runIf.hashCode^set_.hashCode^continueOnFailure.hashCode;
 
 
 
@@ -1831,7 +2055,7 @@ final BigInt? timeoutMs;
             identical(this, other) ||
             other is WorkflowStep &&
                 runtimeType == other.runtimeType
-                && id == other.id&& name == other.name&& requestId == other.requestId&& extract == other.extract&& onStatus == other.onStatus&& maxVisits == other.maxVisits&& timeoutMs == other.timeoutMs;
+                && id == other.id&& name == other.name&& requestId == other.requestId&& extract == other.extract&& onStatus == other.onStatus&& maxVisits == other.maxVisits&& timeoutMs == other.timeoutMs&& conditions == other.conditions&& expect == other.expect&& runIf == other.runIf&& set_ == other.set_&& continueOnFailure == other.continueOnFailure;
 
             }
 

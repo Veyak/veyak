@@ -1408,7 +1408,11 @@ pub async fn dispatch_tool(state: &CoreState, name: &str, args: Value) -> Result
         "run_workflow" => {
             let id = require_str(&args, "workflow_id")?;
             let (ws_id, _) = resolve_workflow(state, &id).await?;
-            let run = workflow_cmds::run_workflow(state, ws_id, id)
+            let inputs: std::collections::HashMap<String, String> = args
+                .get("inputs")
+                .and_then(|v| serde_json::from_value(v.clone()).ok())
+                .unwrap_or_default();
+            let run = workflow_cmds::run_workflow(state, ws_id, id, inputs)
                 .await
                 .map_err(|e| e.to_string())?;
             pretty(&run)

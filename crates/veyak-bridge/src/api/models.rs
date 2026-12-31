@@ -18,6 +18,10 @@ pub use veyak_models::ApiRequest;
 pub use veyak_models::ApiResponse;
 #[frb(mirror(AppSettings))]
 pub use veyak_models::AppSettings;
+#[frb(mirror(Assertion))]
+pub use veyak_models::Assertion;
+#[frb(mirror(AssertionResult))]
+pub use veyak_models::AssertionResult;
 #[frb(mirror(AuthConfig))]
 pub use veyak_models::AuthConfig;
 #[frb(mirror(AuthState))]
@@ -36,6 +40,12 @@ pub use veyak_models::BodyMode;
 pub use veyak_models::Collection;
 #[frb(mirror(CollectionTree))]
 pub use veyak_models::CollectionTree;
+#[frb(mirror(Condition))]
+pub use veyak_models::Condition;
+#[frb(mirror(ConditionOp))]
+pub use veyak_models::ConditionOp;
+#[frb(mirror(ConditionRule))]
+pub use veyak_models::ConditionRule;
 #[frb(mirror(CookieRow))]
 pub use veyak_models::CookieRow;
 #[frb(mirror(Environment))]
@@ -112,10 +122,14 @@ pub use veyak_models::ProtoFile;
 pub use veyak_models::RequestBody;
 #[frb(mirror(RequestItem))]
 pub use veyak_models::RequestItem;
+#[frb(mirror(RetryBackoff))]
+pub use veyak_models::RetryBackoff;
 #[frb(mirror(ScriptLanguage))]
 pub use veyak_models::ScriptLanguage;
 #[frb(mirror(ScriptTestResult))]
 pub use veyak_models::ScriptTestResult;
+#[frb(mirror(SetVariable))]
+pub use veyak_models::SetVariable;
 #[frb(mirror(StatusRule))]
 pub use veyak_models::StatusRule;
 #[frb(mirror(StepAction))]
@@ -140,6 +154,8 @@ pub use veyak_models::UploadedFile;
 pub use veyak_models::User;
 #[frb(mirror(Workflow))]
 pub use veyak_models::Workflow;
+#[frb(mirror(WorkflowInput))]
+pub use veyak_models::WorkflowInput;
 #[frb(mirror(WorkflowNodePos))]
 pub use veyak_models::WorkflowNodePos;
 #[frb(mirror(WorkflowRun))]
