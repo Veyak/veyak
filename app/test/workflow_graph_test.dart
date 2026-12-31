@@ -49,7 +49,7 @@ void main() {
         requests: [for (final r in requests) RequestItem.http(r)],
       );
 
-    const workflow = Workflow(
+    final workflow = Workflow(
       id: 'wf1',
       workspaceId: 'w1',
       name: 'Provision volume for user',
@@ -59,14 +59,14 @@ void main() {
           id: 's1',
           name: 'Login',
           requestId: 'r_login',
-          extract: [StepExtraction(from: 'body.token', to: 'token', secret: true)],
+          extract: [StepExtraction(from: 'body.token', to: 'token', secret: true, required_: true)],
           onStatus: [],
         ),
         WorkflowStep(
           id: 's2',
           name: 'Create pool',
           requestId: 'r_pool',
-          extract: [StepExtraction(from: 'body.id', to: 'pool_id', secret: false)],
+          extract: [StepExtraction(from: 'body.id', to: 'pool_id', secret: false, required_: true)],
           onStatus: [
             StatusRule(
               status: 401,
@@ -78,7 +78,7 @@ void main() {
           id: 's3',
           name: 'Create volume',
           requestId: 'r_volume',
-          extract: [StepExtraction(from: 'body.id', to: 'volume_id', secret: false)],
+          extract: [StepExtraction(from: 'body.id', to: 'volume_id', secret: false, required_: true)],
           onStatus: [
             StatusRule(status: 200, action: StepAction.continue_()),
             StatusRule(
@@ -99,12 +99,16 @@ void main() {
         ),
       ],
       layout: [],
+      strictVariables: true,
+      timeoutSecs: BigInt.from(600),
+      importScriptVars: true,
+      failOnScriptTestFailure: true,
       createdAt: '2026-12-24T00:00:00Z',
       updatedAt: '2026-12-24T00:00:00Z',
     );
 
     final wfStore = WorkflowStore()
-      ..workflows = const [workflow]
+      ..workflows = [workflow]
       ..active = workflow
       ..lastRun = WorkflowRun(
         id: 'run1',
@@ -176,7 +180,7 @@ void main() {
         requests: [RequestItem.http(_req('r_login', 'Login', HttpMethod.post))],
       );
 
-    const workflow = Workflow(
+    final workflow = Workflow(
       id: 'wf1',
       workspaceId: 'w1',
       name: 'Two steps',
@@ -198,12 +202,16 @@ void main() {
         ),
       ],
       layout: [],
+      strictVariables: true,
+      timeoutSecs: BigInt.from(600),
+      importScriptVars: true,
+      failOnScriptTestFailure: true,
       createdAt: '2026-12-24T00:00:00Z',
       updatedAt: '2026-12-24T00:00:00Z',
     );
 
     final wfStore = WorkflowStore()
-      ..workflows = const [workflow]
+      ..workflows = [workflow]
       ..active = workflow;
 
     await tester.pumpWidget(

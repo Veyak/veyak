@@ -229,6 +229,10 @@ Workflow _copyWorkflow(Workflow w,
     description: w.description,
     steps: steps ?? w.steps,
     layout: layout ?? w.layout,
+    strictVariables: w.strictVariables,
+    timeoutSecs: w.timeoutSecs,
+    importScriptVars: w.importScriptVars,
+    failOnScriptTestFailure: w.failOnScriptTestFailure,
     createdAt: w.createdAt,
     updatedAt: w.updatedAt,
   );
@@ -1246,7 +1250,7 @@ class _ExtractionEditor extends StatelessWidget {
                 if (to == null || to.trim().isEmpty) return;
                 await update([
                   ...step.extract,
-                  StepExtraction(from: from.trim(), to: to.trim(), secret: false),
+                  StepExtraction(from: from.trim(), to: to.trim(), secret: false, required_: true),
                 ]);
               },
             ),

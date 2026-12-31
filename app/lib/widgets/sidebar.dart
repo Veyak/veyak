@@ -393,6 +393,10 @@ class _WorkflowTileState extends State<_WorkflowTile> {
                               description: w.description,
                               steps: w.steps,
                               layout: w.layout,
+                              strictVariables: w.strictVariables,
+                              timeoutSecs: w.timeoutSecs,
+                              importScriptVars: w.importScriptVars,
+                              failOnScriptTestFailure: w.failOnScriptTestFailure,
                               createdAt: w.createdAt,
                               updatedAt: w.updatedAt,
                             ));

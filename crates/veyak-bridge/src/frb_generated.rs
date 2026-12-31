@@ -7079,6 +7079,8 @@ const _: fn() = || {
         let _: String = StepExtraction.from;
         let _: String = StepExtraction.to;
         let _: bool = StepExtraction.secret;
+        let _: bool = StepExtraction.required;
+        let _: Option<String> = StepExtraction.default;
     }
     {
         let StepRunResult = None::<veyak_models::StepRunResult>.unwrap();
@@ -7177,6 +7179,10 @@ const _: fn() = || {
         let _: String = Workflow.description;
         let _: Vec<veyak_models::WorkflowStep> = Workflow.steps;
         let _: Vec<veyak_models::WorkflowNodePos> = Workflow.layout;
+        let _: bool = Workflow.strict_variables;
+        let _: u64 = Workflow.timeout_secs;
+        let _: bool = Workflow.import_script_vars;
+        let _: bool = Workflow.fail_on_script_test_failure;
         let _: String = Workflow.created_at;
         let _: String = Workflow.updated_at;
     }
@@ -7202,6 +7208,8 @@ const _: fn() = || {
         let _: String = WorkflowStep.request_id;
         let _: Vec<veyak_models::StepExtraction> = WorkflowStep.extract;
         let _: Vec<veyak_models::StatusRule> = WorkflowStep.on_status;
+        let _: Option<u32> = WorkflowStep.max_visits;
+        let _: Option<u64> = WorkflowStep.timeout_ms;
     }
     {
         let Workspace = None::<veyak_models::Workspace>.unwrap();
@@ -8804,6 +8812,28 @@ impl SseDecode for Option<u16> {
     }
 }
 
+impl SseDecode for Option<u32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<u32>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<u64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<u64>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<veyak_models::User> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -9031,10 +9061,14 @@ impl SseDecode for veyak_models::StepExtraction {
         let mut var_from = <String>::sse_decode(deserializer);
         let mut var_to = <String>::sse_decode(deserializer);
         let mut var_secret = <bool>::sse_decode(deserializer);
+        let mut var_required_ = <bool>::sse_decode(deserializer);
+        let mut var_default_ = <Option<String>>::sse_decode(deserializer);
         return veyak_models::StepExtraction {
             from: var_from,
             to: var_to,
             secret: var_secret,
+            required: var_required_,
+            default: var_default_,
         };
     }
 }
@@ -9304,6 +9338,10 @@ impl SseDecode for veyak_models::Workflow {
         let mut var_description = <String>::sse_decode(deserializer);
         let mut var_steps = <Vec<veyak_models::WorkflowStep>>::sse_decode(deserializer);
         let mut var_layout = <Vec<veyak_models::WorkflowNodePos>>::sse_decode(deserializer);
+        let mut var_strictVariables = <bool>::sse_decode(deserializer);
+        let mut var_timeoutSecs = <u64>::sse_decode(deserializer);
+        let mut var_importScriptVars = <bool>::sse_decode(deserializer);
+        let mut var_failOnScriptTestFailure = <bool>::sse_decode(deserializer);
         let mut var_createdAt = <String>::sse_decode(deserializer);
         let mut var_updatedAt = <String>::sse_decode(deserializer);
         return veyak_models::Workflow {
@@ -9313,6 +9351,10 @@ impl SseDecode for veyak_models::Workflow {
             description: var_description,
             steps: var_steps,
             layout: var_layout,
+            strict_variables: var_strictVariables,
+            timeout_secs: var_timeoutSecs,
+            import_script_vars: var_importScriptVars,
+            fail_on_script_test_failure: var_failOnScriptTestFailure,
             created_at: var_createdAt,
             updated_at: var_updatedAt,
         };
@@ -9374,12 +9416,16 @@ impl SseDecode for veyak_models::WorkflowStep {
         let mut var_requestId = <String>::sse_decode(deserializer);
         let mut var_extract = <Vec<veyak_models::StepExtraction>>::sse_decode(deserializer);
         let mut var_onStatus = <Vec<veyak_models::StatusRule>>::sse_decode(deserializer);
+        let mut var_maxVisits = <Option<u32>>::sse_decode(deserializer);
+        let mut var_timeoutMs = <Option<u64>>::sse_decode(deserializer);
         return veyak_models::WorkflowStep {
             id: var_id,
             name: var_name,
             request_id: var_requestId,
             extract: var_extract,
             on_status: var_onStatus,
+            max_visits: var_maxVisits,
+            timeout_ms: var_timeoutMs,
         };
     }
 }
@@ -11270,6 +11316,8 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::StepExtraction> 
             self.0.from.into_into_dart().into_dart(),
             self.0.to.into_into_dart().into_dart(),
             self.0.secret.into_into_dart().into_dart(),
+            self.0.required.into_into_dart().into_dart(),
+            self.0.default.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -11534,6 +11582,13 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::Workflow> {
             self.0.description.into_into_dart().into_dart(),
             self.0.steps.into_into_dart().into_dart(),
             self.0.layout.into_into_dart().into_dart(),
+            self.0.strict_variables.into_into_dart().into_dart(),
+            self.0.timeout_secs.into_into_dart().into_dart(),
+            self.0.import_script_vars.into_into_dart().into_dart(),
+            self.0
+                .fail_on_script_test_failure
+                .into_into_dart()
+                .into_dart(),
             self.0.created_at.into_into_dart().into_dart(),
             self.0.updated_at.into_into_dart().into_dart(),
         ]
@@ -11629,6 +11684,8 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::WorkflowStep> {
             self.0.request_id.into_into_dart().into_dart(),
             self.0.extract.into_into_dart().into_dart(),
             self.0.on_status.into_into_dart().into_dart(),
+            self.0.max_visits.into_into_dart().into_dart(),
+            self.0.timeout_ms.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -12930,6 +12987,26 @@ impl SseEncode for Option<u16> {
     }
 }
 
+impl SseEncode for Option<u32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <u32>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<u64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <u64>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<veyak_models::User> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -13127,6 +13204,8 @@ impl SseEncode for veyak_models::StepExtraction {
         <String>::sse_encode(self.from, serializer);
         <String>::sse_encode(self.to, serializer);
         <bool>::sse_encode(self.secret, serializer);
+        <bool>::sse_encode(self.required, serializer);
+        <Option<String>>::sse_encode(self.default, serializer);
     }
 }
 
@@ -13316,6 +13395,10 @@ impl SseEncode for veyak_models::Workflow {
         <String>::sse_encode(self.description, serializer);
         <Vec<veyak_models::WorkflowStep>>::sse_encode(self.steps, serializer);
         <Vec<veyak_models::WorkflowNodePos>>::sse_encode(self.layout, serializer);
+        <bool>::sse_encode(self.strict_variables, serializer);
+        <u64>::sse_encode(self.timeout_secs, serializer);
+        <bool>::sse_encode(self.import_script_vars, serializer);
+        <bool>::sse_encode(self.fail_on_script_test_failure, serializer);
         <String>::sse_encode(self.created_at, serializer);
         <String>::sse_encode(self.updated_at, serializer);
     }
@@ -13367,6 +13450,8 @@ impl SseEncode for veyak_models::WorkflowStep {
         <String>::sse_encode(self.request_id, serializer);
         <Vec<veyak_models::StepExtraction>>::sse_encode(self.extract, serializer);
         <Vec<veyak_models::StatusRule>>::sse_encode(self.on_status, serializer);
+        <Option<u32>>::sse_encode(self.max_visits, serializer);
+        <Option<u64>>::sse_encode(self.timeout_ms, serializer);
     }
 }
 
