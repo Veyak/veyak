@@ -1271,8 +1271,30 @@ pub struct Workflow {
     /// use the automatic layered layout.
     #[serde(default)]
     pub layout: Vec<WorkflowNodePos>,
+    /// Fail a step before sending when any enabled field still contains an
+    /// unresolved `{{variable}}` placeholder.
+    #[serde(default = "default_true")]
+    pub strict_variables: bool,
+    /// Overall run timeout in seconds.
+    #[serde(default = "default_workflow_timeout_secs")]
+    pub timeout_secs: u64,
+    /// Merge script `env_updates` back into the workflow variables after
+    /// each step.
+    #[serde(default = "default_true")]
+    pub import_script_vars: bool,
+    /// Fail the step when a pre/post-request script test fails.
+    #[serde(default = "default_true")]
+    pub fail_on_script_test_failure: bool,
     pub created_at: String,
     pub updated_at: String,
+}
+
+pub(crate) fn default_true() -> bool {
+    true
+}
+
+fn default_workflow_timeout_secs() -> u64 {
+    600
 }
 
 /// A node's canvas position in the workflow graph editor.
@@ -1302,6 +1324,14 @@ pub struct WorkflowStep {
     /// matches, the default action is `Continue`.
     #[serde(default)]
     pub on_status: Vec<StatusRule>,
+    /// Maximum number of times this step may execute in one run (loop
+    /// guard). Defaults to 10 when unset.
+    #[serde(default)]
+    pub max_visits: Option<u32>,
+    /// Per-step HTTP timeout override in milliseconds; falls back to the
+    /// global settings timeout when unset.
+    #[serde(default)]
+    pub timeout_ms: Option<u64>,
 }
 
 /// Maps a response value to a workflow variable.
@@ -1318,6 +1348,13 @@ pub struct StepExtraction {
     /// pattern are always masked regardless of this flag.
     #[serde(default)]
     pub secret: bool,
+    /// When true (default), a missing path fails the step. When false, the
+    /// variable is simply not set.
+    #[serde(default = "default_true")]
+    pub required: bool,
+    /// Fallback value used when the path is not found in the response.
+    #[serde(default)]
+    pub default: Option<String>,
 }
 
 /// Variable names matching this pattern are treated as secrets:

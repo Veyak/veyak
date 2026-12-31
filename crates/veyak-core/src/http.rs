@@ -11,6 +11,48 @@ use veyak_models::{
     ApiKeyTarget, ApiRequest, ApiResponse, AppSettings, AuthType, BodyMode, CookieRow,
 };
 
+/// Per-call overrides for [`send_request_with`].
+#[derive(Debug, Default, Clone)]
+pub struct RequestOverrides {
+    /// Extra variables merged over the environment map — scripts and
+    /// interpolation see them (workflow variables, run inputs, built-ins).
+    pub extra_vars: HashMap<String, String>,
+    /// Per-call HTTP timeout override in milliseconds.
+    pub timeout_ms: Option<u64>,
+}
+
+/// Resolve the environment variable map a request would see: the active
+/// environment for its collection (or the global active one), falling back
+/// to the collection's first environment. Exposed so the workflow engine
+/// can compute the exact effective variable map for strict checks.
+pub fn effective_env_vars(
+    state: &CoreState,
+    request: &ApiRequest,
+) -> AppResult<HashMap<String, String>> {
+    let dd = &state.data_dir;
+    let active = db::app_state::get_active_state(dd)?;
+
+    let mut target_env_id = active
+        .collection_active_environments
+        .get(&request.collection_id)
+        .cloned()
+        .or(active.active_environment_id.clone());
+
+    if target_env_id.is_none() && !request.collection_id.is_empty() {
+        if let Ok(ws_id) = db::collections::find_collection_workspace(dd, &request.collection_id) {
+            if let Ok(envs) =
+                db::environments::list_environments(dd, &ws_id, &request.collection_id)
+            {
+                if let Some(first) = envs.first() {
+                    target_env_id = Some(first.environment.id.clone());
+                }
+            }
+        }
+    }
+
+    db::environments::active_variable_map(dd, target_env_id.as_deref())
+}
+
 /// Executes an `ApiRequest` end to end:
 /// 1. Runs the per-request **pre-request script** (JavaScript via QuickJS).
 /// 2. Interpolates `{{variables}}` from the active environment.
@@ -19,7 +61,17 @@ use veyak_models::{
 /// 5. Runs the per-request **post-request script** to extract response data
 ///    into environment variables.
 /// 6. Persists a history entry and returns the `ApiResponse`.
-pub async fn send_request(state: &CoreState, mut request: ApiRequest) -> AppResult<ApiResponse> {
+pub async fn send_request(state: &CoreState, request: ApiRequest) -> AppResult<ApiResponse> {
+    send_request_with(state, request, RequestOverrides::default()).await
+}
+
+/// Like [`send_request`], but with per-call overrides (extra variables
+/// visible to scripts and interpolation, per-call timeout).
+pub async fn send_request_with(
+    state: &CoreState,
+    mut request: ApiRequest,
+    overrides: RequestOverrides,
+) -> AppResult<ApiResponse> {
     let dd = &state.data_dir;
 
     let settings = db::settings::get_settings(dd)?;
@@ -57,6 +109,10 @@ pub async fn send_request(state: &CoreState, mut request: ApiRequest) -> AppResu
     }
 
     let mut env_vars = db::environments::active_variable_map(dd, target_env_id.as_deref())?;
+    // Workflow variables / run inputs override environment values.
+    for (k, v) in overrides.extra_vars {
+        env_vars.insert(k, v);
+    }
 
     let mut all_console_output = Vec::new();
     let mut all_test_results = Vec::new();
@@ -96,7 +152,7 @@ pub async fn send_request(state: &CoreState, mut request: ApiRequest) -> AppResu
         ));
     }
 
-    let client = build_client(&settings)?;
+    let client = build_client(&settings, overrides.timeout_ms)?;
     let url =
         build_url(&interpolated).map_err(|e| AppError::Invalid(format!("invalid URL: {e}")))?;
 
@@ -184,9 +240,11 @@ pub async fn send_request(state: &CoreState, mut request: ApiRequest) -> AppResu
     Ok(api_response)
 }
 
-fn build_client(settings: &AppSettings) -> AppResult<reqwest::Client> {
+fn build_client(settings: &AppSettings, timeout_ms: Option<u64>) -> AppResult<reqwest::Client> {
     let mut builder = reqwest::Client::builder()
-        .timeout(Duration::from_millis(settings.timeout_ms))
+        .timeout(Duration::from_millis(
+            timeout_ms.unwrap_or(settings.timeout_ms),
+        ))
         .user_agent(settings.user_agent.clone())
         // "Validate SSL certificates" off -> accept self-signed / invalid
         // certs. Named for the setting's effect, not reqwest's API.

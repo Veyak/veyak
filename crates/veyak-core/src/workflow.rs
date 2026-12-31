@@ -11,6 +11,7 @@
 //! and so on.
 
 use std::collections::HashMap;
+use std::time::Duration;
 
 use veyak_db::{new_id, now_iso};
 use veyak_error::AppResult;
@@ -114,6 +115,96 @@ enum Branch {
     Fail(String),
 }
 
+/// Default per-step visit cap when `max_visits` is unset.
+const DEFAULT_MAX_VISITS: u32 = 10;
+
+/// Find the first `{{name}}` placeholder in any enabled field of the
+/// request that is not present in `vars`. Used by strict-variables mode to
+/// fail a step before anything is sent.
+fn unresolved_placeholder(
+    request: &veyak_models::ApiRequest,
+    vars: &HashMap<String, String>,
+) -> Option<String> {
+    fn scan(text: &str, vars: &HashMap<String, String>) -> Option<String> {
+        let mut rest = text;
+        while let Some(start) = rest.find("{{") {
+            let after = &rest[start + 2..];
+            let end = after.find("}}")?;
+            let name = after[..end].trim();
+            if !name.is_empty() && !vars.contains_key(name) {
+                return Some(name.to_string());
+            }
+            rest = &after[end + 2..];
+        }
+        None
+    }
+
+    scan(&request.url, vars)
+        .or_else(|| {
+            request
+                .headers
+                .iter()
+                .filter(|r| r.enabled)
+                .find_map(|r| scan(&r.key, vars).or_else(|| scan(&r.value, vars)))
+        })
+        .or_else(|| {
+            request
+                .params
+                .iter()
+                .filter(|r| r.enabled)
+                .find_map(|r| scan(&r.key, vars).or_else(|| scan(&r.value, vars)))
+        })
+        .or_else(|| {
+            request
+                .cookies
+                .iter()
+                .find_map(|c| scan(&c.name, vars).or_else(|| scan(&c.value, vars)))
+        })
+        .or_else(|| request.body.raw.as_deref().and_then(|raw| scan(raw, vars)))
+        .or_else(|| {
+            request
+                .body
+                .form_data
+                .as_deref()
+                .unwrap_or(&[])
+                .iter()
+                .filter(|r| r.enabled)
+                .find_map(|r| scan(&r.key, vars).or_else(|| scan(&r.value, vars)))
+        })
+        .or_else(|| {
+            request
+                .body
+                .url_encoded
+                .as_deref()
+                .unwrap_or(&[])
+                .iter()
+                .filter(|r| r.enabled)
+                .find_map(|r| scan(&r.key, vars).or_else(|| scan(&r.value, vars)))
+        })
+        .or_else(|| {
+            let auth = &request.auth;
+            if let Some(basic) = &auth.basic {
+                if let Some(name) =
+                    scan(&basic.username, vars).or_else(|| scan(&basic.password, vars))
+                {
+                    return Some(name);
+                }
+            }
+            if let Some(bearer) = &auth.bearer {
+                if let Some(name) = scan(&bearer.token, vars) {
+                    return Some(name);
+                }
+            }
+            if let Some(api_key) = &auth.api_key {
+                if let Some(name) = scan(&api_key.key, vars).or_else(|| scan(&api_key.value, vars))
+                {
+                    return Some(name);
+                }
+            }
+            None
+        })
+}
+
 /// Execute a workflow end-to-end and persist the run record.
 pub async fn run_workflow(
     state: &CoreState,
@@ -130,28 +221,48 @@ pub async fn run_workflow(
         finished_at: None,
     };
 
+    let run_started = std::time::Instant::now();
+    let run_timeout = Duration::from_secs(workflow.timeout_secs);
     let mut vars: HashMap<String, String> = HashMap::new();
+    let mut visits: HashMap<String, u32> = HashMap::new();
     let mut idx = 0usize;
-    let mut visited = 0usize;
-    let max_steps = workflow.steps.len() * 4 + 16; // loop guard
 
     while idx < workflow.steps.len() {
-        if visited >= max_steps {
+        // Overall run timeout.
+        if run_started.elapsed() > run_timeout {
             run.status = WorkflowRunStatus::Failed;
+            if let Some(last) = run.steps.last_mut() {
+                last.error = Some(format!(
+                    "Workflow timed out after {}s",
+                    workflow.timeout_secs
+                ));
+            }
+            break;
+        }
+
+        let step = &workflow.steps[idx];
+
+        // Per-step loop guard — names the looping step.
+        let visit = visits.entry(step.id.clone()).or_insert(0);
+        *visit += 1;
+        let max_visits = step.max_visits.unwrap_or(DEFAULT_MAX_VISITS);
+        if *visit > max_visits {
             run.steps.push(StepRunResult {
-                step_id: String::new(),
-                step_name: String::new(),
+                step_id: step.id.clone(),
+                step_name: step.name.clone(),
                 status: None,
                 time_ms: 0,
                 extracted: Vec::new(),
                 action_taken: "fail".to_string(),
-                error: Some("Workflow exceeded the maximum step count (possible goto loop)".into()),
+                error: Some(format!(
+                    "Step '{}' exceeded its visit limit ({max_visits}) — possible goto loop",
+                    step.name
+                )),
             });
+            run.status = WorkflowRunStatus::Failed;
             break;
         }
-        visited += 1;
 
-        let step = &workflow.steps[idx];
         let mut result = StepRunResult {
             step_id: step.id.clone(),
             step_name: step.name.clone(),
@@ -181,25 +292,94 @@ pub async fn run_workflow(
             }
         };
 
-        // Interpolate workflow variables, then execute (env interpolation
-        // happens inside send_request for any remaining {{vars}}).
-        let request = http::interpolate_request(&request, &vars);
+        // Strict variables: the effective map is the active environment plus
+        // the accumulated workflow variables (which override it). Any enabled
+        // field still referencing an unknown name fails the step unsent.
+        if workflow.strict_variables {
+            let mut effective = http::effective_env_vars(state, &request)?;
+            effective.extend(vars.clone());
+            if let Some(name) = unresolved_placeholder(&request, &effective) {
+                result.error = Some(format!("Unresolved variable {{{{{name}}}}}"));
+                result.action_taken = "fail".into();
+                run.steps.push(result);
+                run.status = WorkflowRunStatus::Failed;
+                break;
+            }
+        }
+
+        // Workflow variables flow into scripts and interpolation via
+        // overrides; the environment fills any remaining placeholders.
+        let overrides = http::RequestOverrides {
+            extra_vars: vars.clone(),
+            timeout_ms: step.timeout_ms,
+        };
         let started = std::time::Instant::now();
-        match http::send_request(state, request).await {
+        match http::send_request_with(state, request, overrides).await {
             Ok(response) => {
                 result.status = Some(response.status);
                 result.time_ms = started.elapsed().as_millis() as i64;
 
-                // Extract variables for later steps.
-                for extraction in &step.extract {
-                    if let Some(value) = extract_value(&response, &extraction.from) {
-                        vars.insert(extraction.to.clone(), value.clone());
-                        result.extracted.push(ExtractedValue {
-                            name: extraction.to.clone(),
-                            value,
-                            secret: extraction.secret || is_secret_variable_name(&extraction.to),
-                        });
+                // Script test failures fail the step.
+                if workflow.fail_on_script_test_failure {
+                    let failed: Vec<String> = response
+                        .test_results
+                        .as_deref()
+                        .unwrap_or(&[])
+                        .iter()
+                        .filter(|t| !t.passed)
+                        .map(|t| t.name.clone())
+                        .collect();
+                    if !failed.is_empty() {
+                        result.error =
+                            Some(format!("Script test(s) failed: {}", failed.join(", ")));
+                        result.action_taken = "fail".into();
+                        run.steps.push(result);
+                        run.status = WorkflowRunStatus::Failed;
+                        break;
                     }
+                }
+
+                // Script env_updates merge back into workflow variables.
+                if workflow.import_script_vars {
+                    if let Some(updates) = &response.env_updates {
+                        for (k, v) in updates {
+                            vars.insert(k.clone(), v.clone());
+                        }
+                    }
+                }
+
+                // Extract variables for later steps.
+                let mut extraction_error = None;
+                for extraction in &step.extract {
+                    match extract_value(&response, &extraction.from) {
+                        Some(value) => {
+                            vars.insert(extraction.to.clone(), value.clone());
+                            result.extracted.push(ExtractedValue {
+                                name: extraction.to.clone(),
+                                value,
+                                secret: extraction.secret
+                                    || is_secret_variable_name(&extraction.to),
+                            });
+                        }
+                        None => {
+                            if let Some(default) = &extraction.default {
+                                vars.insert(extraction.to.clone(), default.clone());
+                            } else if extraction.required {
+                                extraction_error = Some(format!(
+                                    "Extraction '{}' not found in response",
+                                    extraction.from
+                                ));
+                                break;
+                            }
+                        }
+                    }
+                }
+                if let Some(msg) = extraction_error {
+                    result.error = Some(msg);
+                    result.action_taken = "fail".into();
+                    run.steps.push(result);
+                    run.status = WorkflowRunStatus::Failed;
+                    break;
                 }
 
                 let (label, branch) = resolve_branch(step, response.status, &workflow.steps, idx);
@@ -220,6 +400,7 @@ pub async fn run_workflow(
                 }
             }
             Err(e) => {
+                result.time_ms = started.elapsed().as_millis() as i64;
                 result.error = Some(e.to_string());
                 result.action_taken = "fail".into();
                 run.steps.push(result);
@@ -337,6 +518,8 @@ mod tests {
             request_id: "r".into(),
             extract: Vec::<StepExtraction>::new(),
             on_status: rules,
+            max_visits: None,
+            timeout_ms: None,
         }
     }
 
@@ -346,6 +529,68 @@ mod tests {
         let (label, branch) = resolve_branch(&steps[0], 200, &steps, 0);
         assert_eq!(label, "continue");
         assert!(matches!(branch, Branch::Next));
+    }
+
+    fn request_with(url: &str, header_val: &str) -> veyak_models::ApiRequest {
+        veyak_models::ApiRequest {
+            id: "r".into(),
+            collection_id: "c".into(),
+            folder_id: None,
+            sort_order: 0,
+            name: "r".into(),
+            method: veyak_models::HttpMethod::Get,
+            url: url.into(),
+            params: vec![],
+            headers: vec![veyak_models::KeyValueRow {
+                id: "h1".into(),
+                key: "Authorization".into(),
+                value: header_val.into(),
+                enabled: true,
+            }],
+            cookies: vec![],
+            auth: veyak_models::AuthConfig {
+                auth_type: veyak_models::AuthType::None,
+                basic: None,
+                bearer: None,
+                api_key: None,
+            },
+            body: veyak_models::RequestBody::default(),
+            pre_request_script: None,
+            pre_request_language: None,
+            post_request_script: None,
+            post_request_language: None,
+        }
+    }
+
+    #[test]
+    fn strict_variables_detects_unresolved_placeholders() {
+        let vars: HashMap<String, String> = [("token".to_string(), "abc".to_string())]
+            .into_iter()
+            .collect();
+
+        // All placeholders resolve.
+        let req = request_with("https://x/{{token}}", "Bearer {{token}}");
+        assert_eq!(unresolved_placeholder(&req, &vars), None);
+
+        // Unknown placeholder in the URL is caught.
+        let req = request_with("https://x/{{missing}}", "Bearer {{token}}");
+        assert_eq!(
+            unresolved_placeholder(&req, &vars).as_deref(),
+            Some("missing")
+        );
+
+        // Unknown placeholder in an enabled header value is caught.
+        let req = request_with("https://x", "Bearer {{nope}}");
+        assert_eq!(unresolved_placeholder(&req, &vars).as_deref(), Some("nope"));
+
+        // Disabled rows are ignored.
+        let mut req = request_with("https://x", "Bearer {{nope}}");
+        req.headers[0].enabled = false;
+        assert_eq!(unresolved_placeholder(&req, &vars), None);
+
+        // Unterminated placeholder is not a variable reference.
+        let req = request_with("https://x/{{oops", "");
+        assert_eq!(unresolved_placeholder(&req, &vars), None);
     }
 
     #[test]
@@ -451,6 +696,10 @@ mod tests {
                 }],
             )],
             layout: Default::default(),
+            strict_variables: true,
+            timeout_secs: 600,
+            import_script_vars: true,
+            fail_on_script_test_failure: true,
             created_at: String::new(),
             updated_at: String::new(),
         };
@@ -470,6 +719,10 @@ mod tests {
             description: String::new(),
             steps: vec![s],
             layout: Default::default(),
+            strict_variables: true,
+            timeout_secs: 600,
+            import_script_vars: true,
+            fail_on_script_test_failure: true,
             created_at: String::new(),
             updated_at: String::new(),
         };

@@ -1407,15 +1407,20 @@ final String to;
 /// persisted runs and API output. Names matching the built-in secret
 /// pattern are always masked regardless of this flag.
 final bool secret;
+/// When true (default), a missing path fails the step. When false, the
+/// variable is simply not set.
+final bool required_;
+/// Fallback value used when the path is not found in the response.
+final String? default_;
 
-                const StepExtraction({required this.from ,required this.to ,required this.secret ,});
+                const StepExtraction({required this.from ,required this.to ,required this.secret ,required this.required_ ,this.default_ ,});
 
 
 
 
 
         @override
-        int get hashCode => from.hashCode^to.hashCode^secret.hashCode;
+        int get hashCode => from.hashCode^to.hashCode^secret.hashCode^required_.hashCode^default_.hashCode;
 
 
 
@@ -1424,7 +1429,7 @@ final bool secret;
             identical(this, other) ||
             other is StepExtraction &&
                 runtimeType == other.runtimeType
-                && from == other.from&& to == other.to&& secret == other.secret;
+                && from == other.from&& to == other.to&& secret == other.secret&& required_ == other.required_&& default_ == other.default_;
 
             }
 
@@ -1695,17 +1700,27 @@ final List<WorkflowStep> steps;
 /// Manual node positions from the graph editor. Steps without an entry
 /// use the automatic layered layout.
 final List<WorkflowNodePos> layout;
+/// Fail a step before sending when any enabled field still contains an
+/// unresolved `{{variable}}` placeholder.
+final bool strictVariables;
+/// Overall run timeout in seconds.
+final BigInt timeoutSecs;
+/// Merge script `env_updates` back into the workflow variables after
+/// each step.
+final bool importScriptVars;
+/// Fail the step when a pre/post-request script test fails.
+final bool failOnScriptTestFailure;
 final String createdAt;
 final String updatedAt;
 
-                const Workflow({required this.id ,required this.workspaceId ,required this.name ,required this.description ,required this.steps ,required this.layout ,required this.createdAt ,required this.updatedAt ,});
+                const Workflow({required this.id ,required this.workspaceId ,required this.name ,required this.description ,required this.steps ,required this.layout ,required this.strictVariables ,required this.timeoutSecs ,required this.importScriptVars ,required this.failOnScriptTestFailure ,required this.createdAt ,required this.updatedAt ,});
 
 
 
 
 
         @override
-        int get hashCode => id.hashCode^workspaceId.hashCode^name.hashCode^description.hashCode^steps.hashCode^layout.hashCode^createdAt.hashCode^updatedAt.hashCode;
+        int get hashCode => id.hashCode^workspaceId.hashCode^name.hashCode^description.hashCode^steps.hashCode^layout.hashCode^strictVariables.hashCode^timeoutSecs.hashCode^importScriptVars.hashCode^failOnScriptTestFailure.hashCode^createdAt.hashCode^updatedAt.hashCode;
 
 
 
@@ -1714,7 +1729,7 @@ final String updatedAt;
             identical(this, other) ||
             other is Workflow &&
                 runtimeType == other.runtimeType
-                && id == other.id&& workspaceId == other.workspaceId&& name == other.name&& description == other.description&& steps == other.steps&& layout == other.layout&& createdAt == other.createdAt&& updatedAt == other.updatedAt;
+                && id == other.id&& workspaceId == other.workspaceId&& name == other.name&& description == other.description&& steps == other.steps&& layout == other.layout&& strictVariables == other.strictVariables&& timeoutSecs == other.timeoutSecs&& importScriptVars == other.importScriptVars&& failOnScriptTestFailure == other.failOnScriptTestFailure&& createdAt == other.createdAt&& updatedAt == other.updatedAt;
 
             }
 
@@ -1793,15 +1808,21 @@ final List<StepExtraction> extract;
 /// Status rules evaluated in order; first match wins. When no rule
 /// matches, the default action is `Continue`.
 final List<StatusRule> onStatus;
+/// Maximum number of times this step may execute in one run (loop
+/// guard). Defaults to 10 when unset.
+final int? maxVisits;
+/// Per-step HTTP timeout override in milliseconds; falls back to the
+/// global settings timeout when unset.
+final BigInt? timeoutMs;
 
-                const WorkflowStep({required this.id ,required this.name ,required this.requestId ,required this.extract ,required this.onStatus ,});
+                const WorkflowStep({required this.id ,required this.name ,required this.requestId ,required this.extract ,required this.onStatus ,this.maxVisits ,this.timeoutMs ,});
 
 
 
 
 
         @override
-        int get hashCode => id.hashCode^name.hashCode^requestId.hashCode^extract.hashCode^onStatus.hashCode;
+        int get hashCode => id.hashCode^name.hashCode^requestId.hashCode^extract.hashCode^onStatus.hashCode^maxVisits.hashCode^timeoutMs.hashCode;
 
 
 
@@ -1810,7 +1831,7 @@ final List<StatusRule> onStatus;
             identical(this, other) ||
             other is WorkflowStep &&
                 runtimeType == other.runtimeType
-                && id == other.id&& name == other.name&& requestId == other.requestId&& extract == other.extract&& onStatus == other.onStatus;
+                && id == other.id&& name == other.name&& requestId == other.requestId&& extract == other.extract&& onStatus == other.onStatus&& maxVisits == other.maxVisits&& timeoutMs == other.timeoutMs;
 
             }
 

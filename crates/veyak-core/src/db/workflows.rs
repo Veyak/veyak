@@ -254,6 +254,10 @@ mod tests {
             description: String::new(),
             steps: Vec::new(),
             layout: Vec::new(),
+            strict_variables: true,
+            timeout_secs: 600,
+            import_script_vars: true,
+            fail_on_script_test_failure: true,
             created_at: now_iso(),
             updated_at: now_iso(),
         }

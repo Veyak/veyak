@@ -301,7 +301,16 @@ to: string,
  * persisted runs and API output. Names matching the built-in secret
  * pattern are always masked regardless of this flag.
  */
-secret: boolean, };
+secret: boolean, 
+/**
+ * When true (default), a missing path fails the step. When false, the
+ * variable is simply not set.
+ */
+required: boolean, 
+/**
+ * Fallback value used when the path is not found in the response.
+ */
+default: string | null, };
 
 /**
  * The recorded outcome of one step within a workflow run.
@@ -359,7 +368,25 @@ export type Workflow = { id: string, workspaceId: string, name: string, descript
  * Manual node positions from the graph editor. Steps without an entry
  * use the automatic layered layout.
  */
-layout: Array<WorkflowNodePos>, createdAt: string, updatedAt: string, };
+layout: Array<WorkflowNodePos>, 
+/**
+ * Fail a step before sending when any enabled field still contains an
+ * unresolved `{{variable}}` placeholder.
+ */
+strictVariables: boolean, 
+/**
+ * Overall run timeout in seconds.
+ */
+timeoutSecs: bigint, 
+/**
+ * Merge script `env_updates` back into the workflow variables after
+ * each step.
+ */
+importScriptVars: boolean, 
+/**
+ * Fail the step when a pre/post-request script test fails.
+ */
+failOnScriptTestFailure: boolean, createdAt: string, updatedAt: string, };
 
 /**
  * A node's canvas position in the workflow graph editor.
@@ -390,7 +417,17 @@ extract: Array<StepExtraction>,
  * Status rules evaluated in order; first match wins. When no rule
  * matches, the default action is `Continue`.
  */
-onStatus: Array<StatusRule>, };
+onStatus: Array<StatusRule>, 
+/**
+ * Maximum number of times this step may execute in one run (loop
+ * guard). Defaults to 10 when unset.
+ */
+maxVisits: number | null, 
+/**
+ * Per-step HTTP timeout override in milliseconds; falls back to the
+ * global settings timeout when unset.
+ */
+timeoutMs: bigint | null, };
 
 export type Workspace = { id: string, name: string, createdAt: string, updatedAt: string, };
 
