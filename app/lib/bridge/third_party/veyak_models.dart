@@ -2130,7 +2130,12 @@ final TeardownStatus? teardownStatus;
                      const factory WorkflowRunEvent.runStarted({   required String runId , }) = WorkflowRunEvent_RunStarted;
  const factory WorkflowRunEvent.stepStarted({   required String runId ,  required String stepId ,  required String stepName , }) = WorkflowRunEvent_StepStarted;
  const factory WorkflowRunEvent.stepFinished({   required String runId ,  required StepRunResult result , }) = WorkflowRunEvent_StepFinished;
- const factory WorkflowRunEvent.runFinished({   required String runId ,  required WorkflowRunStatus status , }) = WorkflowRunEvent_RunFinished;
+ /// Terminal event: the run completed (any status) and was persisted.
+/// Carries the full secret-masked run record.
+const factory WorkflowRunEvent.runFinished({   required String runId ,  required WorkflowRun run , }) = WorkflowRunEvent_RunFinished;
+ /// The run never started (validation errors, not found, already
+/// running). Terminal.
+const factory WorkflowRunEvent.runError({   required String message , }) = WorkflowRunEvent_RunError;
 
                     
 

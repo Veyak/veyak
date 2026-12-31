@@ -7712,9 +7712,12 @@ const _: fn() = || {
             let _: String = run_id;
             let _: Box<veyak_models::StepRunResult> = result;
         }
-        veyak_models::WorkflowRunEvent::RunFinished { run_id, status } => {
+        veyak_models::WorkflowRunEvent::RunFinished { run_id, run } => {
             let _: String = run_id;
-            let _: veyak_models::WorkflowRunStatus = status;
+            let _: Box<veyak_models::WorkflowRun> = run;
+        }
+        veyak_models::WorkflowRunEvent::RunError { message } => {
+            let _: String = message;
         }
     }
     {
@@ -8218,6 +8221,13 @@ impl SseDecode for Box<veyak_models::StepRunResult> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         return Box::new(<veyak_models::StepRunResult>::sse_decode(deserializer));
+    }
+}
+
+impl SseDecode for Box<veyak_models::WorkflowRun> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        return Box::new(<veyak_models::WorkflowRun>::sse_decode(deserializer));
     }
 }
 
@@ -10336,10 +10346,16 @@ impl SseDecode for veyak_models::WorkflowRunEvent {
             }
             3 => {
                 let mut var_runId = <String>::sse_decode(deserializer);
-                let mut var_status = <veyak_models::WorkflowRunStatus>::sse_decode(deserializer);
+                let mut var_run = <Box<veyak_models::WorkflowRun>>::sse_decode(deserializer);
                 return veyak_models::WorkflowRunEvent::RunFinished {
                     run_id: var_runId,
-                    status: var_status,
+                    run: var_run,
+                };
+            }
+            4 => {
+                let mut var_message = <String>::sse_decode(deserializer);
+                return veyak_models::WorkflowRunEvent::RunError {
+                    message: var_message,
                 };
             }
             _ => {
@@ -12994,12 +13010,15 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::WorkflowRunEvent
                 result.into_into_dart().into_dart(),
             ]
             .into_dart(),
-            veyak_models::WorkflowRunEvent::RunFinished { run_id, status } => [
+            veyak_models::WorkflowRunEvent::RunFinished { run_id, run } => [
                 3.into_dart(),
                 run_id.into_into_dart().into_dart(),
-                status.into_into_dart().into_dart(),
+                run.into_into_dart().into_dart(),
             ]
             .into_dart(),
+            veyak_models::WorkflowRunEvent::RunError { message } => {
+                [4.into_dart(), message.into_into_dart().into_dart()].into_dart()
+            }
             _ => {
                 unimplemented!("");
             }
@@ -13475,6 +13494,13 @@ impl SseEncode for Box<veyak_models::StepRunResult> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <veyak_models::StepRunResult>::sse_encode(*self, serializer);
+    }
+}
+
+impl SseEncode for Box<veyak_models::WorkflowRun> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <veyak_models::WorkflowRun>::sse_encode(*self, serializer);
     }
 }
 
@@ -15145,10 +15171,14 @@ impl SseEncode for veyak_models::WorkflowRunEvent {
                 <String>::sse_encode(run_id, serializer);
                 <Box<veyak_models::StepRunResult>>::sse_encode(result, serializer);
             }
-            veyak_models::WorkflowRunEvent::RunFinished { run_id, status } => {
+            veyak_models::WorkflowRunEvent::RunFinished { run_id, run } => {
                 <i32>::sse_encode(3, serializer);
                 <String>::sse_encode(run_id, serializer);
-                <veyak_models::WorkflowRunStatus>::sse_encode(status, serializer);
+                <Box<veyak_models::WorkflowRun>>::sse_encode(run, serializer);
+            }
+            veyak_models::WorkflowRunEvent::RunError { message } => {
+                <i32>::sse_encode(4, serializer);
+                <String>::sse_encode(message, serializer);
             }
             _ => {
                 unimplemented!("");

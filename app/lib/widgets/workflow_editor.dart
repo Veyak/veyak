@@ -67,6 +67,7 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
     // Derive (never mutate during build): selection may point at a
     // deleted step.
     final selected = workflow.steps
+        .followedBy(workflow.teardown)
         .where((s) => s.id == _selectedStepId)
         .firstOrNull;
 
@@ -107,18 +108,38 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
               ),
               const SizedBox(width: 8),
               StudioButton(
+                label: 'Settings',
+                icon: CupertinoIcons.gear,
+                kind: StudioButtonKind.ghost,
+                onPressed: () => _showSettings(context, store, workflow),
+              ),
+              const SizedBox(width: 8),
+              if (store.running)
+                StudioButton(
+                  label: 'Cancel',
+                  icon: CupertinoIcons.stop_fill,
+                  kind: StudioButtonKind.ghost,
+                  onPressed: store.cancelRun,
+                )
+              else
+                const SizedBox.shrink(),
+              const SizedBox(width: 8),
+              StudioButton(
                 label: store.running ? 'Running…' : 'Run workflow',
                 icon: CupertinoIcons.play_fill,
                 kind: StudioButtonKind.primary,
                 busy: store.running,
                 onPressed: store.running
                     ? null
-                    : () => store.run(workflow.workspaceId, workflow.id),
+                    : () => _runWithInputs(context, store, workflow),
               ),
             ],
           ),
         ),
         Container(height: 1, color: t.borderMuted),
+        // Validation strip: error-severity issues block runs.
+        if (store.validation.isNotEmpty)
+          _ValidationStrip(issues: store.validation),
         // Graph + side panel
         Expanded(
           child: Row(
@@ -222,6 +243,489 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
     await store.save(_copyWorkflow(workflow, steps: steps));
     if (mounted) setState(() => _selectedStepId = newId);
   }
+
+  /// Run the workflow, prompting for input overrides when it declares
+  /// inputs.
+  Future<void> _runWithInputs(
+      BuildContext context, WorkflowStore store, Workflow workflow) async {
+    var inputs = <String, String>{};
+    if (workflow.inputs.isNotEmpty) {
+      final collected = await showStudioOverlay<Map<String, String>>(
+        context,
+        (_, close) => _RunInputsDialog(inputs: workflow.inputs, close: close),
+      );
+      if (collected == null) return; // cancelled
+      inputs = collected;
+    }
+    if (!mounted) return;
+    await store.run(workflow.workspaceId, workflow.id, inputs: inputs);
+  }
+
+  Future<void> _showSettings(
+      BuildContext context, WorkflowStore store, Workflow workflow) async {
+    await showStudioOverlay<void>(
+      context,
+      (_, close) => _WorkflowSettingsDialog(workflow: workflow, store: store, close: close),
+    );
+  }
+}
+
+/// Dialog collecting run-input overrides. Fields prefill with the
+/// declared defaults; leaving a field empty uses the default.
+class _RunInputsDialog extends StatefulWidget {
+  final List<WorkflowInput> inputs;
+  final void Function([Map<String, String>? value]) close;
+  const _RunInputsDialog({required this.inputs, required this.close});
+
+  @override
+  State<_RunInputsDialog> createState() => _RunInputsDialogState();
+}
+
+class _RunInputsDialogState extends State<_RunInputsDialog> {
+  late final Map<String, TextEditingController> _controllers = {
+    for (final i in widget.inputs) i.name: TextEditingController(text: i.default_ ?? ''),
+  };
+
+  @override
+  void dispose() {
+    for (final c in _controllers.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.studio;
+    return StudioModal(
+      title: 'Run workflow',
+      width: 420,
+      onClose: () => widget.close(),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Inputs for this run (blank uses the default):',
+            style: TextStyle(color: t.textMuted, fontSize: 11.5),
+          ),
+          const SizedBox(height: 10),
+          for (final i in widget.inputs)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        i.name,
+                        style: TextStyle(
+                          color: t.textPrimary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (i.secret) ...[
+                        const SizedBox(width: 6),
+                        MethodBadge(label: 'secret', filled: false),
+                      ],
+                    ],
+                  ),
+                  if (i.description.isNotEmpty)
+                    Text(
+                      i.description,
+                      style: TextStyle(color: t.textMuted, fontSize: 10.5),
+                    ),
+                  const SizedBox(height: 3),
+                  StudioField(
+                    controller: _controllers[i.name]!,
+                    hint: i.default_ ?? '',
+                    obscure: i.secret,
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              StudioButton(
+                label: 'Cancel',
+                kind: StudioButtonKind.ghost,
+                onPressed: () => widget.close(),
+              ),
+              const SizedBox(width: 8),
+              StudioButton(
+                label: 'Run',
+                icon: CupertinoIcons.play_fill,
+                kind: StudioButtonKind.primary,
+                onPressed: () {
+                  final overrides = <String, String>{};
+                  for (final i in widget.inputs) {
+                    final v = _controllers[i.name]!.text;
+                    if (v.isNotEmpty && v != i.default_) overrides[i.name] = v;
+                  }
+                  widget.close(overrides);
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Workflow settings: inputs, limits, and teardown steps.
+class _WorkflowSettingsDialog extends StatelessWidget {
+  final Workflow workflow;
+  final WorkflowStore store;
+  final void Function([void value]) close;
+  const _WorkflowSettingsDialog(
+      {required this.workflow, required this.store, required this.close});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.studio;
+    final wf = workflow;
+
+    Future<void> save(Workflow Function(Workflow) fn) async {
+      await store.save(fn(wf));
+      // The dialog rebuilds from the store's updated active workflow.
+    }
+
+    return StudioModal(
+      title: 'Workflow settings',
+      width: 560,
+      height: 480,
+      onClose: () => close(),
+      child: StudioScroll(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('INPUTS', style: t.sectionLabelStyle),
+            Text(
+              'Prompted at run time; defaults may use {{builtins}}.',
+              style: TextStyle(color: t.textMuted, fontSize: 10.5),
+            ),
+            for (final i in wf.inputs)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${i.name}${i.default_ != null ? ' = ${i.default_}' : ''}${i.secret ? '  (secret)' : ''}',
+                        style: TextStyle(
+                          color: t.textSecondary,
+                          fontSize: 11,
+                          fontFamily: 'monospace',
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    StudioIconButton(
+                      icon: CupertinoIcons.xmark,
+                      size: 18,
+                      onTap: () => save((w) => _copyWorkflowFull(w,
+                          inputs: [for (final x in w.inputs) if (x != i) x])),
+                    ),
+                  ],
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: StudioButton(
+                label: 'Add input',
+                icon: CupertinoIcons.add,
+                kind: StudioButtonKind.ghost,
+                onPressed: () async {
+                  final name = await showStudioPrompt(context,
+                      title: 'Input name', hint: 'pool_name', confirmLabel: 'Next');
+                  if (name == null || name.trim().isEmpty) return;
+                  if (!context.mounted) return;
+                  final def = await showStudioPrompt(context,
+                      title: 'Default (optional)', hint: 'pool-{{\$shortuuid}}', confirmLabel: 'Add');
+                  if (def == null) return;
+                  await save((w) => _copyWorkflowFull(w, inputs: [
+                        ...w.inputs,
+                        WorkflowInput(
+                          name: name.trim(),
+                          default_: def.isEmpty ? null : def,
+                          secret: false,
+                          description: '',
+                        ),
+                      ]));
+                },
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text('LIMITS', style: t.sectionLabelStyle),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text('Strict variables (fail on unresolved {{var}})',
+                        style: TextStyle(color: t.textSecondary, fontSize: 11.5)),
+                  ),
+                  StudioToggle(
+                    value: wf.strictVariables,
+                    onChanged: (v) =>
+                        save((w) => _copyWorkflowFull(w, strictVariables: v)),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text('Run timeout',
+                        style: TextStyle(color: t.textSecondary, fontSize: 11.5)),
+                  ),
+                  StudioButton(
+                    label: '${wf.timeoutSecs}s',
+                    kind: StudioButtonKind.ghost,
+                    onPressed: () async {
+                      final v = await showStudioPrompt(context,
+                          title: 'Run timeout (seconds)',
+                          initial: '${wf.timeoutSecs}');
+                      if (v == null) return;
+                      final n = int.tryParse(v.trim());
+                      if (n == null || n < 1) return;
+                      await save((w) => _copyWorkflowFull(w, timeoutSecs: BigInt.from(n)));
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Text('TEARDOWN', style: t.sectionLabelStyle),
+                const SizedBox(width: 8),
+                StudioIconButton(
+                  icon: CupertinoIcons.add,
+                  tooltip: 'Add teardown step',
+                  size: 20,
+                  onTap: () async {
+                    final ws = context.read<WorkspaceStore>();
+                    final tree = ws.activeCollectionTree;
+                    if (tree == null) return;
+                    final requests = <RequestItem>[];
+                    void walk(List<FolderNode> nodes) {
+                      for (final n in nodes) {
+                        requests.addAll(n.requests);
+                        walk(n.children);
+                      }
+                    }
+                    requests.addAll(tree.requests);
+                    walk(tree.folders);
+                    if (requests.isEmpty) return;
+                    final chosen = await showStudioPicker<RequestItem>(
+                      context,
+                      title: 'Pick a cleanup request',
+                      options: [for (final r in requests) (r, requestName(r))],
+                    );
+                    if (chosen == null) return;
+                    final newId =
+                        DateTime.now().microsecondsSinceEpoch.toString();
+                    await save((w) => _copyWorkflowFull(w, teardown: [
+                          ...w.teardown,
+                          WorkflowStep(
+                            id: newId,
+                            name: requestName(chosen),
+                            requestId: requestId(chosen),
+                            extract: const [],
+                            onStatus: const [],
+                            conditions: const [],
+                            expect: const [],
+                            set_: const [],
+                            continueOnFailure: false,
+                          ),
+                        ]));
+                  },
+                ),
+                const Spacer(),
+                Text(
+                  'always runs, best-effort',
+                  style: TextStyle(color: t.textMuted, fontSize: 10),
+                ),
+              ],
+            ),
+            if (wf.teardown.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'No teardown steps. Add cleanup requests (delete volume/pool) here.',
+                  style: TextStyle(color: t.textMuted, fontSize: 10.5),
+                ),
+              )
+            else
+              for (final s in wf.teardown)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          s.name + (s.runIf != null ? '  (if ${_conditionLabel(s.runIf!)})' : ''),
+                          style: TextStyle(color: t.textSecondary, fontSize: 11),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      StudioIconButton(
+                        icon: CupertinoIcons.xmark,
+                        size: 18,
+                        onTap: () => save((w) => _copyWorkflowFull(w,
+                            teardown: [for (final x in w.teardown) if (x.id != s.id) x])),
+                      ),
+                    ],
+                  ),
+                ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-fidelity workflow copy for settings edits.
+Workflow _copyWorkflowFull(
+  Workflow w, {
+  List<WorkflowInput>? inputs,
+  List<WorkflowStep>? teardown,
+  bool? strictVariables,
+  BigInt? timeoutSecs,
+}) {
+  return Workflow(
+    id: w.id,
+    workspaceId: w.workspaceId,
+    name: w.name,
+    description: w.description,
+    steps: w.steps,
+    layout: w.layout,
+    strictVariables: strictVariables ?? w.strictVariables,
+    timeoutSecs: timeoutSecs ?? w.timeoutSecs,
+    importScriptVars: w.importScriptVars,
+    failOnScriptTestFailure: w.failOnScriptTestFailure,
+    inputs: inputs ?? w.inputs,
+    teardown: teardown ?? w.teardown,
+    createdAt: w.createdAt,
+    updatedAt: w.updatedAt,
+  );
+}
+
+/// Validation issues strip shown between the header and the graph.
+class _ValidationStrip extends StatelessWidget {  final List<ValidationIssue> issues;
+  const _ValidationStrip({required this.issues});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.studio;
+    final errors = issues.where((i) => i.severity == ValidationSeverity.error).length;
+    final warnings = issues.length - errors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      decoration: BoxDecoration(
+        color: (errors > 0 ? t.error : t.warning).withValues(alpha: 0.08),
+        border: Border(bottom: BorderSide(color: t.borderMuted)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            errors > 0 ? CupertinoIcons.exclamationmark_octagon_fill : CupertinoIcons.exclamationmark_triangle_fill,
+            size: 13,
+            color: errors > 0 ? t.error : t.warning,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              [
+                if (errors > 0) '$errors error${errors == 1 ? '' : 's'} block${errors == 1 ? 's' : ''} runs',
+                if (warnings > 0) '$warnings warning${warnings == 1 ? '' : 's'}',
+              ].join(' · '),
+              style: TextStyle(
+                color: errors > 0 ? t.error : t.warning,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          StudioButton(
+            label: 'Details',
+            kind: StudioButtonKind.ghost,
+            onPressed: () => showStudioOverlay<void>(
+              context,
+              (_, close) => _ValidationDialog(issues: issues, close: close),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ValidationDialog extends StatelessWidget {
+  final List<ValidationIssue> issues;
+  final void Function([void value]) close;
+  const _ValidationDialog({required this.issues, required this.close});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.studio;
+    return StudioModal(
+      title: 'Workflow validation',
+      width: 520,
+      onClose: () => close(),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 400),
+        child: StudioScroll(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final i in issues)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        i.severity == ValidationSeverity.error
+                            ? CupertinoIcons.xmark_circle_fill
+                            : CupertinoIcons.exclamationmark_triangle_fill,
+                        size: 13,
+                        color: i.severity == ValidationSeverity.error ? t.error : t.warning,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              i.message,
+                              style: TextStyle(color: t.textPrimary, fontSize: 11.5),
+                            ),
+                            Text(
+                              [i.code, if (i.stepId != null) 'step ${i.stepId}'].join(' · '),
+                              style: TextStyle(color: t.textMuted, fontSize: 10),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 Workflow _copyWorkflow(Workflow w,
@@ -242,6 +746,61 @@ Workflow _copyWorkflow(Workflow w,
     createdAt: w.createdAt,
     updatedAt: w.updatedAt,
   );
+}
+
+/// Copy a step, overriding selected fields. Every field is preserved by
+/// default — never drop conditions/assertions/set when editing an
+/// unrelated part of the step.
+WorkflowStep _copyStep(
+  WorkflowStep s, {
+  String? name,
+  String? requestId,
+  List<StepExtraction>? extract,
+  List<StatusRule>? onStatus,
+  int? maxVisits,
+  BigInt? timeoutMs,
+  List<ConditionRule>? conditions,
+  List<Assertion>? expect,
+  Condition? runIf,
+  List<SetVariable>? set_,
+  bool? continueOnFailure,
+  bool clearRunIf = false,
+  bool clearMaxVisits = false,
+  bool clearTimeoutMs = false,
+}) {
+  return WorkflowStep(
+    id: s.id,
+    name: name ?? s.name,
+    requestId: requestId ?? s.requestId,
+    extract: extract ?? s.extract,
+    onStatus: onStatus ?? s.onStatus,
+    maxVisits: clearMaxVisits ? null : (maxVisits ?? s.maxVisits),
+    timeoutMs: clearTimeoutMs ? null : (timeoutMs ?? s.timeoutMs),
+    conditions: conditions ?? s.conditions,
+    expect: expect ?? s.expect,
+    runIf: clearRunIf ? null : (runIf ?? s.runIf),
+    set_: set_ ?? s.set_,
+    continueOnFailure: continueOnFailure ?? s.continueOnFailure,
+  );
+}
+
+/// Replace one step inside a list (main flow or teardown) by id.
+List<WorkflowStep> _replaceStep(
+    List<WorkflowStep> steps, String id, WorkflowStep Function(WorkflowStep) update) {
+  return [for (final s in steps) s.id == id ? update(s) : s];
+}
+
+/// Apply an edit to a step wherever it lives (main flow or teardown) and
+/// persist the workflow.
+Future<void> _updateStep(WorkflowStore store, Workflow workflow, String stepId,
+    WorkflowStep Function(WorkflowStep) fn) async {
+  if (workflow.steps.any((s) => s.id == stepId)) {
+    await store.save(_copyWorkflow(workflow,
+        steps: _replaceStep(workflow.steps, stepId, fn)));
+  } else {
+    await store.save(_copyWorkflowFull(workflow,
+        teardown: _replaceStep(workflow.teardown, stepId, fn)));
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -276,6 +835,9 @@ class _GraphLayout {
   final bool hasSuccess;
   final bool hasFailure;
 
+  /// Ids of teardown steps, rendered in a separate lane below the flow.
+  final Set<String> teardownIds;
+
   const _GraphLayout({
     required this.nodes,
     required this.edges,
@@ -283,6 +845,7 @@ class _GraphLayout {
     required this.height,
     required this.hasSuccess,
     required this.hasFailure,
+    required this.teardownIds,
   });
 }
 
@@ -406,8 +969,27 @@ _GraphLayout _computeLayout(Workflow wf) {
     _startH,
   );
 
-  final width = _pad * 2 + (maxL + 1) * (_nodeW + _hGap) + _nodeW;
-  final height = _pad * 2 + contentH;
+  // Teardown lane: a horizontal row below the main flow (edges added in
+  // the edge section below).
+  final teardownIds = <String>{};
+  if (wf.teardown.isNotEmpty) {
+    final laneY = _pad + contentH + 60;
+    var x = _pad + (_nodeW + _hGap); // align under the first step
+    for (final ts in wf.teardown) {
+      teardownIds.add(ts.id);
+      rects[ts.id] = Rect.fromLTWH(x, laneY, _nodeW, _nodeH);
+      x += _nodeW + _hGap;
+    }
+  }
+
+  var width = _pad * 2 + (maxL + 1) * (_nodeW + _hGap) + _nodeW;
+  var height = _pad * 2 + contentH;
+  if (teardownIds.isNotEmpty) {
+    final laneW = _pad + (_nodeW + _hGap) +
+        wf.teardown.length * (_nodeW + _hGap) + _pad;
+    if (laneW > width) width = laneW;
+    height = _pad + contentH + 60 + _nodeH + _pad;
+  }
 
   // Edges. Slots de-overlap parallel edges between the same node pair.
   final edges = <_GraphEdge>[];
@@ -430,7 +1012,7 @@ _GraphLayout _computeLayout(Workflow wf) {
     addEdge(s.id, defaultTarget, s.onStatus.isEmpty ? '' : 'else',
         _EdgeKind.fallback, false);
     for (final r in s.onStatus) {
-      final label = _statusLabel(r.status);
+      final label = _statusLabel(r.status, r.statusClass);
       switch (r.action) {
         case StepAction_Continue():
           addEdge(s.id, defaultTarget, label, _EdgeKind.forward, false);
@@ -442,9 +1024,37 @@ _GraphLayout _computeLayout(Workflow wf) {
           addEdge(s.id, _successId, label, _EdgeKind.stop, false);
         case StepAction_Fail():
           addEdge(s.id, _failureId, label, _EdgeKind.fail, false);
-        case StepAction_Retry():
-          addEdge(s.id, s.id, label, _EdgeKind.goto, true);
+        case StepAction_Retry(:final maxAttempts):
+          addEdge(s.id, s.id, '$label retry ×$maxAttempts', _EdgeKind.goto, true);
       }
+    }
+    // Condition branches: evaluated before status rules.
+    for (final r in s.conditions) {
+      final label = 'if ${_conditionLabel(r.when)}';
+      switch (r.action) {
+        case StepAction_Continue():
+          addEdge(s.id, defaultTarget, label, _EdgeKind.forward, false);
+        case StepAction_Goto(stepId: final target):
+          final ti = idx[target];
+          if (ti == null) break;
+          addEdge(s.id, target, label, _EdgeKind.goto, ti <= i);
+        case StepAction_Stop():
+          addEdge(s.id, _successId, label, _EdgeKind.stop, false);
+        case StepAction_Fail():
+          addEdge(s.id, _failureId, label, _EdgeKind.fail, false);
+        case StepAction_Retry(:final maxAttempts):
+          addEdge(s.id, s.id, '$label retry ×$maxAttempts', _EdgeKind.goto, true);
+      }
+    }
+  }
+
+  // Teardown lane edges: entered from the success terminal ("always"),
+  // chained left-to-right.
+  for (var i = 0; i < wf.teardown.length; i++) {
+    if (i == 0) {
+      addEdge(_successId, wf.teardown[i].id, 'always', _EdgeKind.fallback, false);
+    } else {
+      addEdge(wf.teardown[i - 1].id, wf.teardown[i].id, '', _EdgeKind.fallback, false);
     }
   }
 
@@ -455,12 +1065,14 @@ _GraphLayout _computeLayout(Workflow wf) {
     height: height,
     hasSuccess: hasSuccess,
     hasFailure: hasFailure,
+    teardownIds: teardownIds,
   );
 }
 
 /// Edge label for a status rule: the code plus a reason phrase for common
 /// codes, so the graph reads "200 OK" / "401 Unauthorized" at a glance.
-String _statusLabel(int status) {
+String _statusLabel(int status, [int? statusClass]) {
+  if (statusClass != null) return '${statusClass}xx';
   const reasons = {
     200: 'OK',
     201: 'Created',
@@ -652,6 +1264,25 @@ class _WorkflowGraphState extends State<_WorkflowGraph> {
                               ),
                             ),
                           ),
+                        for (var i = 0; i < workflow.teardown.length; i++)
+                          Positioned.fromRect(
+                            rect: nodes[workflow.teardown[i].id]!.shift(origin),
+                            child: GestureDetector(
+                              onTap: () =>
+                                  widget.onSelect(workflow.teardown[i].id),
+                              child: _StepNode(
+                                step: workflow.teardown[i],
+                                index: i,
+                                run: widget.run,
+                                selected: workflow.teardown[i].id ==
+                                    widget.selectedId,
+                                dragging: false,
+                                isTeardown: true,
+                                request: widget.requestsById[
+                                    workflow.teardown[i].requestId],
+                              ),
+                            ),
+                          ),
                         Positioned.fromRect(
                           rect: nodes[_successId]!.shift(origin),
                           child: const _TerminalNode(
@@ -706,6 +1337,7 @@ class _StepNode extends StatelessWidget {
   final bool selected;
   final bool dragging;
   final RequestItem? request;
+  final bool isTeardown;
 
   const _StepNode({
     required this.step,
@@ -714,6 +1346,7 @@ class _StepNode extends StatelessWidget {
     required this.selected,
     required this.dragging,
     required this.request,
+    this.isTeardown = false,
   });
 
   @override
@@ -722,7 +1355,11 @@ class _StepNode extends StatelessWidget {
     final stepRun = run?.steps.where((s) => s.stepId == step.id).firstOrNull;
     final statusCode = stepRun?.status;
 
-    var border = selected ? t.primary : t.borderMuted;
+    var border = selected
+        ? t.primary
+        : isTeardown
+            ? t.warning.withValues(alpha: 0.6)
+            : t.borderMuted;
     if (stepRun != null) {
       border = stepRun.error != null
           ? t.error
@@ -810,7 +1447,7 @@ class _StepNode extends StatelessWidget {
             ],
             const SizedBox(height: 3),
             Text(
-              '${step.extract.length} extract · ${step.onStatus.length} rules',
+              '${isTeardown ? 'teardown · ' : ''}${step.extract.length} extract · ${step.onStatus.length} rules',
               style: TextStyle(color: t.textMuted, fontSize: 10),
             ),
           ],
@@ -1132,6 +1769,9 @@ class _StepDetails extends StatelessWidget {
     final t = context.studio;
     final store = context.read<WorkflowStore>();
 
+    Future<void> update(WorkflowStep Function(WorkflowStep) fn) =>
+        _updateStep(store, workflow, step.id, fn);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1158,23 +1798,7 @@ class _StepDetails extends StatelessWidget {
                   initial: step.name,
                 );
                 if (name == null || name.trim().isEmpty) return;
-                final steps = [
-                  for (final s in workflow.steps)
-                    s.id == step.id
-                        ? WorkflowStep(
-                            id: s.id,
-                            name: name.trim(),
-                            requestId: s.requestId,
-                            extract: s.extract,
-                            onStatus: s.onStatus,
-        conditions: const [],
-        expect: const [],
-        set_: const [],
-        continueOnFailure: false,
-                          )
-                        : s,
-                ];
-                await store.save(_copyWorkflow(workflow, steps: steps));
+                await update((s) => _copyStep(s, name: name.trim()));
               },
             ),
             StudioIconButton(
@@ -1183,9 +1807,15 @@ class _StepDetails extends StatelessWidget {
               size: 22,
               color: t.error,
               onTap: () async {
-                final steps = List<WorkflowStep>.from(workflow.steps)
-                  ..removeWhere((s) => s.id == step.id);
-                await store.save(_copyWorkflow(workflow, steps: steps));
+                if (workflow.steps.any((s) => s.id == step.id)) {
+                  final steps = List<WorkflowStep>.from(workflow.steps)
+                    ..removeWhere((s) => s.id == step.id);
+                  await store.save(_copyWorkflow(workflow, steps: steps));
+                } else {
+                  final teardown = List<WorkflowStep>.from(workflow.teardown)
+                    ..removeWhere((s) => s.id == step.id);
+                  await store.save(_copyWorkflowFull(workflow, teardown: teardown));
+                }
               },
             ),
           ],
@@ -1197,10 +1827,139 @@ class _StepDetails extends StatelessWidget {
           style: TextStyle(color: t.textMuted, fontSize: 11),
         ),
         const SizedBox(height: 10),
+        _StepOptions(step: step, workflow: workflow),
+        const SizedBox(height: 8),
         _ExtractionEditor(step: step, workflow: workflow),
         const SizedBox(height: 8),
+        _ConditionEditor(step: step, workflow: workflow),
+        const SizedBox(height: 8),
         _StatusRuleEditor(step: step, workflow: workflow),
+        const SizedBox(height: 8),
+        _AssertionEditor(step: step, workflow: workflow),
+        const SizedBox(height: 8),
+        _SetEditor(step: step, workflow: workflow),
       ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Step options: run_if, loop guard, timeout, continue-on-failure
+// ---------------------------------------------------------------------------
+
+class _StepOptions extends StatelessWidget {
+  final WorkflowStep step;
+  final Workflow workflow;
+  const _StepOptions({required this.step, required this.workflow});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.studio;
+    final store = context.read<WorkflowStore>();
+
+    Future<void> update(WorkflowStep Function(WorkflowStep) fn) =>
+        _updateStep(store, workflow, step.id, fn);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('OPTIONS', style: t.sectionLabelStyle),
+        const SizedBox(height: 4),
+        _optionRow(
+          t,
+          label: 'Run only if',
+          value: step.runIf == null ? 'always' : _conditionLabel(step.runIf!),
+          onTap: () async {
+            final cond = await _promptCondition(context, title: 'Run only if');
+            if (cond == null) return;
+            await update((s) => _copyStep(s, runIf: cond, clearRunIf: cond.path.isEmpty));
+          },
+        ),
+        _optionRow(
+          t,
+          label: 'Loop guard',
+          value: 'max ${step.maxVisits ?? 10} visits',
+          onTap: () async {
+            final v = await showStudioPrompt(
+              context,
+              title: 'Max visits per run',
+              hint: '10',
+              initial: '${step.maxVisits ?? 10}',
+            );
+            if (v == null) return;
+            final n = int.tryParse(v.trim());
+            if (n == null || n < 1) return;
+            await update((s) => _copyStep(s, maxVisits: n));
+          },
+        ),
+        _optionRow(
+          t,
+          label: 'Step timeout',
+          value: step.timeoutMs == null ? 'default' : '${step.timeoutMs}ms',
+          onTap: () async {
+            final v = await showStudioPrompt(
+              context,
+              title: 'Step timeout (ms, empty = default)',
+              hint: '30000',
+              initial: step.timeoutMs?.toString() ?? '',
+            );
+            if (v == null) return;
+            final n = int.tryParse(v.trim());
+            await update((s) => n == null
+                ? _copyStep(s, clearTimeoutMs: true)
+                : _copyStep(s, timeoutMs: BigInt.from(n)));
+          },
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 3),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Continue on assertion failure',
+                  style: TextStyle(color: t.textSecondary, fontSize: 11),
+                ),
+              ),
+              StudioToggle(
+                value: step.continueOnFailure,
+                onChanged: (v) => update((s) => _copyStep(s, continueOnFailure: v)),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _optionRow(StudioTheme t,
+      {required String label, required String value, required VoidCallback onTap}) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 3),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(label, style: TextStyle(color: t.textMuted, fontSize: 11)),
+          ),
+          Expanded(
+            child: GestureDetector(
+              onTap: onTap,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: Text(
+                  value,
+                  style: TextStyle(
+                    color: t.textSecondary,
+                    fontSize: 11,
+                    fontFamily: 'monospace',
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1219,25 +1978,8 @@ class _ExtractionEditor extends StatelessWidget {
     final t = context.studio;
     final store = context.read<WorkflowStore>();
 
-    Future<void> update(List<StepExtraction> extract) async {
-      final steps = [
-        for (final s in workflow.steps)
-          s.id == step.id
-              ? WorkflowStep(
-                  id: s.id,
-                  name: s.name,
-                  requestId: s.requestId,
-                  extract: extract,
-                  onStatus: s.onStatus,
-        conditions: const [],
-        expect: const [],
-        set_: const [],
-        continueOnFailure: false,
-                )
-              : s,
-      ];
-      await store.save(_copyWorkflow(workflow, steps: steps));
-    }
+    Future<void> update(List<StepExtraction> extract) =>
+        _updateStep(store, workflow, step.id, (s) => _copyStep(s, extract: extract));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1254,7 +1996,7 @@ class _ExtractionEditor extends StatelessWidget {
                 final from = await showStudioPrompt(
                   context,
                   title: 'Extract from response',
-                  hint: 'body.token  ·  body.data.id  ·  header.Authorization',
+                  hint: 'body.token  ·  body.\$.data.id  ·  header.Authorization',
                   confirmLabel: 'Next',
                 );
                 if (from == null || from.trim().isEmpty) return;
@@ -1292,7 +2034,46 @@ class _ExtractionEditor extends StatelessWidget {
                         fontSize: 11,
                         fontFamily: 'monospace',
                       ),
+                      overflow: TextOverflow.ellipsis,
                     ),
+                  ),
+                  _miniToggle(
+                    t,
+                    label: 'req',
+                    tooltip: e.required_
+                        ? 'Required: missing value fails the step'
+                        : 'Optional: missing value is ignored',
+                    value: e.required_,
+                    onChanged: (v) => update([
+                      for (final x in step.extract)
+                        x == e
+                            ? StepExtraction(
+                                from: x.from,
+                                to: x.to,
+                                secret: x.secret,
+                                required_: v,
+                                default_: x.default_,
+                              )
+                            : x,
+                    ]),
+                  ),
+                  _miniToggle(
+                    t,
+                    label: 'sec',
+                    tooltip: e.secret ? 'Secret: masked in runs' : 'Not secret',
+                    value: e.secret,
+                    onChanged: (v) => update([
+                      for (final x in step.extract)
+                        x == e
+                            ? StepExtraction(
+                                from: x.from,
+                                to: x.to,
+                                secret: v,
+                                required_: x.required_,
+                                default_: x.default_,
+                              )
+                            : x,
+                    ]),
                   ),
                   StudioIconButton(
                     icon: CupertinoIcons.xmark,
@@ -1312,6 +2093,39 @@ class _ExtractionEditor extends StatelessWidget {
   }
 }
 
+Widget _miniToggle(StudioTheme t,
+    {required String label,
+    required String tooltip,
+    required bool value,
+    required ValueChanged<bool> onChanged}) {
+  return StudioTooltip(
+    message: tooltip,
+    child: GestureDetector(
+      onTap: () => onChanged(!value),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: Container(
+          margin: const EdgeInsets.only(left: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+          decoration: BoxDecoration(
+            color: value ? t.secondary.withValues(alpha: 0.15) : t.panelRaised,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: value ? t.secondary : t.borderMuted),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: value ? t.secondary : t.textMuted,
+              fontSize: 9.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 class _StatusRuleEditor extends StatelessWidget {
   final WorkflowStep step;
   final Workflow workflow;
@@ -1322,33 +2136,8 @@ class _StatusRuleEditor extends StatelessWidget {
     final t = context.studio;
     final store = context.read<WorkflowStore>();
 
-    Future<void> update(List<StatusRule> rules) async {
-      final steps = [
-        for (final s in workflow.steps)
-          s.id == step.id
-              ? WorkflowStep(
-                  id: s.id,
-                  name: s.name,
-                  requestId: s.requestId,
-                  extract: s.extract,
-                  onStatus: rules,
-        conditions: const [],
-        expect: const [],
-        set_: const [],
-        continueOnFailure: false,
-                )
-              : s,
-      ];
-      await store.save(_copyWorkflow(workflow, steps: steps));
-    }
-
-    String actionLabel(StepAction a) => switch (a) {
-          StepAction_Continue() => 'continue',
-          StepAction_Stop() => 'stop (success)',
-          StepAction_Fail() => 'fail',
-          StepAction_Goto(stepId: final id) => 'goto: ${_stepName(id)}',
-          StepAction_Retry(:final maxAttempts) => 'retry ×$maxAttempts',
-        };
+    Future<void> update(List<StatusRule> rules) =>
+        _updateStep(store, workflow, step.id, (s) => _copyStep(s, onStatus: rules));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1365,16 +2154,21 @@ class _StatusRuleEditor extends StatelessWidget {
                 final status = await showStudioPrompt(
                   context,
                   title: 'When status is',
-                  hint: '200  ·  401  ·  0 = any',
+                  hint: '200  ·  401  ·  2xx  ·  0 = any',
                   confirmLabel: 'Next',
                 );
                 if (status == null) return;
-                final code = int.tryParse(status.trim()) ?? 0;
+                final parsed = _parseStatusMatcher(status.trim());
+                if (parsed == null) return;
                 final action = await _pickAction(context, workflow);
                 if (action == null) return;
                 await update([
                   ...step.onStatus,
-                  StatusRule(status: code, action: action),
+                  StatusRule(
+                    status: parsed.$1,
+                    statusClass: parsed.$2,
+                    action: action,
+                  ),
                 ]);
               },
             ),
@@ -1393,12 +2187,13 @@ class _StatusRuleEditor extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      '${r.status == 0 ? 'any' : r.status}  →  ${actionLabel(r.action)}',
+                      '${_matcherLabel(r)}  →  ${_actionLabel(workflow, r.action)}',
                       style: TextStyle(
                         color: t.textSecondary,
                         fontSize: 11,
                         fontFamily: 'monospace',
                       ),
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   StudioIconButton(
@@ -1417,13 +2212,46 @@ class _StatusRuleEditor extends StatelessWidget {
       ],
     );
   }
+}
 
-  String _stepName(String id) {
-    for (final s in workflow.steps) {
-      if (s.id == id) return s.name;
-    }
-    return id;
+/// Parse a status matcher: "200" → exact, "2xx"/"2XX" → class, "0"/"any"
+/// → catch-all.
+(int, int?)? _parseStatusMatcher(String input) {
+  if (input.isEmpty) return null;
+  final lower = input.toLowerCase();
+  if (lower == 'any') return (0, null);
+  if (lower.length == 3 && lower.endsWith('xx')) {
+    final c = int.tryParse(lower[0]);
+    if (c != null && c >= 1 && c <= 5) return (0, c);
+    return null;
   }
+  final code = int.tryParse(lower);
+  if (code == null || code < 0 || code > 599) return null;
+  return (code, null);
+}
+
+String _matcherLabel(StatusRule r) {
+  if (r.statusClass != null) return '${r.statusClass}xx';
+  return r.status == 0 ? 'any' : '${r.status}';
+}
+
+String _actionLabel(Workflow workflow, StepAction a) => switch (a) {
+      StepAction_Continue() => 'continue',
+      StepAction_Stop() => 'stop (success)',
+      StepAction_Fail() => 'fail',
+      StepAction_Goto(stepId: final id) => 'goto: ${_stepName(workflow, id)}',
+      StepAction_Retry(:final maxAttempts, :final delayMs) =>
+        'retry ×$maxAttempts (${delayMs}ms)',
+    };
+
+String _stepName(Workflow workflow, String id) {
+  for (final s in workflow.steps) {
+    if (s.id == id) return s.name;
+  }
+  for (final s in workflow.teardown) {
+    if (s.id == id) return s.name;
+  }
+  return id;
 }
 
 Future<StepAction?> _pickAction(BuildContext context, Workflow workflow) async {
@@ -1446,6 +2274,17 @@ Future<StepAction?> _pickAction(BuildContext context, Workflow workflow) async {
         icon: CupertinoIcons.xmark_circle,
         onTap: () => picked = const StepAction.fail(),
       ),
+      StudioMenuItem(
+        label: 'Retry this step…',
+        icon: CupertinoIcons.arrow_clockwise,
+        onTap: () async {
+          // Menu items can't await; capture via a flag and prompt after.
+          picked = StepAction.retry(
+              maxAttempts: 3,
+              delayMs: BigInt.from(1000),
+              backoff: RetryBackoff.exponential);
+        },
+      ),
       const StudioMenuItem.divider(),
       for (final s in workflow.steps)
         StudioMenuItem(
@@ -1458,6 +2297,327 @@ Future<StepAction?> _pickAction(BuildContext context, Workflow workflow) async {
   return picked;
 }
 
+// ---------------------------------------------------------------------------
+// Condition / assertion / set editors
+// ---------------------------------------------------------------------------
+
+String _conditionLabel(Condition c) {
+  final op = switch (c.op) {
+    ConditionOp.exists => 'exists',
+    ConditionOp.notExists => 'not exists',
+    ConditionOp.empty => 'empty',
+    ConditionOp.notEmpty => 'not empty',
+    ConditionOp.eq => '=',
+    ConditionOp.ne => '≠',
+    ConditionOp.gt => '>',
+    ConditionOp.gte => '≥',
+    ConditionOp.lt => '<',
+    ConditionOp.lte => '≤',
+    ConditionOp.contains => 'contains',
+    ConditionOp.notContains => 'not contains',
+    ConditionOp.matches => 'matches',
+  };
+  final value = c.value;
+  return value == null || value.isEmpty
+      ? '${c.path} $op'
+      : '${c.path} $op $value';
+}
+
+const _opsWithValue = {
+  ConditionOp.eq,
+  ConditionOp.ne,
+  ConditionOp.gt,
+  ConditionOp.gte,
+  ConditionOp.lt,
+  ConditionOp.lte,
+  ConditionOp.contains,
+  ConditionOp.notContains,
+  ConditionOp.matches,
+};
+
+/// Prompt for a condition: path, operator, value. Returns null when
+/// cancelled; a condition with an empty path signals "clear".
+Future<Condition?> _promptCondition(BuildContext context,
+    {required String title, Condition? initial, bool allowClear = false}) async {
+  final path = await showStudioPrompt(
+    context,
+    title: title,
+    hint: allowClear
+        ? 'body.status  ·  var.pool_id  ·  header.x  (empty = clear)'
+        : 'body.status  ·  var.pool_id  ·  header.x-request-id',
+    initial: initial?.path ?? '',
+    confirmLabel: 'Next',
+  );
+  if (path == null) return null;
+  if (path.trim().isEmpty) {
+    return allowClear ? const Condition(path: '', op: ConditionOp.exists) : null;
+  }
+  ConditionOp? op;
+  showStudioMenu(
+    context,
+    [
+      for (final o in ConditionOp.values)
+        StudioMenuItem(
+          label: o.name,
+          onTap: () => op = o,
+        ),
+    ],
+  );
+  if (op == null) return null;
+  String? value;
+  if (_opsWithValue.contains(op)) {
+    value = await showStudioPrompt(
+      context,
+      title: 'Compare against',
+      hint: op == ConditionOp.matches ? 'regex' : 'value',
+      initial: initial?.value ?? '',
+      confirmLabel: 'Done',
+    );
+    if (value == null) return null;
+  }
+  return Condition(path: path.trim(), op: op!, value: value);
+}
+
+class _ConditionEditor extends StatelessWidget {
+  final WorkflowStep step;
+  final Workflow workflow;
+  const _ConditionEditor({required this.step, required this.workflow});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.studio;
+    final store = context.read<WorkflowStore>();
+
+    Future<void> update(List<ConditionRule> conditions) =>
+        _updateStep(store, workflow, step.id, (s) => _copyStep(s, conditions: conditions));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text('CONDITIONS', style: t.sectionLabelStyle),
+            const Spacer(),
+            StudioIconButton(
+              icon: CupertinoIcons.add,
+              tooltip: 'Add condition branch',
+              size: 22,
+              onTap: () async {
+                final cond = await _promptCondition(context, title: 'When');
+                if (cond == null || cond.path.isEmpty) return;
+                final action = await _pickAction(context, workflow);
+                if (action == null) return;
+                await update([
+                  ...step.conditions,
+                  ConditionRule(when: cond, action: action),
+                ]);
+              },
+            ),
+          ],
+        ),
+        if (step.conditions.isEmpty)
+          Text(
+            'Evaluated before status rules; first match wins.',
+            style: TextStyle(color: t.textMuted, fontSize: 10.5),
+          )
+        else
+          for (final r in step.conditions)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${_conditionLabel(r.when)}  →  ${_actionLabel(workflow, r.action)}',
+                      style: TextStyle(
+                        color: t.textSecondary,
+                        fontSize: 11,
+                        fontFamily: 'monospace',
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  StudioIconButton(
+                    icon: CupertinoIcons.xmark,
+                    size: 18,
+                    onTap: () async {
+                      await update([
+                        for (final x in step.conditions)
+                          if (x != r) x,
+                      ]);
+                    },
+                  ),
+                ],
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+class _AssertionEditor extends StatelessWidget {
+  final WorkflowStep step;
+  final Workflow workflow;
+  const _AssertionEditor({required this.step, required this.workflow});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.studio;
+    final store = context.read<WorkflowStore>();
+
+    Future<void> update(List<Assertion> expect) =>
+        _updateStep(store, workflow, step.id, (s) => _copyStep(s, expect: expect));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text('ASSERT', style: t.sectionLabelStyle),
+            const Spacer(),
+            StudioIconButton(
+              icon: CupertinoIcons.add,
+              tooltip: 'Add assertion',
+              size: 22,
+              onTap: () async {
+                final cond = await _promptCondition(context, title: 'Assert that');
+                if (cond == null || cond.path.isEmpty) return;
+                await update([
+                  ...step.expect,
+                  Assertion(path: cond.path, op: cond.op, value: cond.value),
+                ]);
+              },
+            ),
+          ],
+        ),
+        if (step.expect.isEmpty)
+          Text(
+            'A failed assertion fails the step.',
+            style: TextStyle(color: t.textMuted, fontSize: 10.5),
+          )
+        else
+          for (final a in step.expect)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _conditionLabel(Condition(path: a.path, op: a.op, value: a.value)),
+                      style: TextStyle(
+                        color: t.textSecondary,
+                        fontSize: 11,
+                        fontFamily: 'monospace',
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  StudioIconButton(
+                    icon: CupertinoIcons.xmark,
+                    size: 18,
+                    onTap: () async {
+                      await update([
+                        for (final x in step.expect)
+                          if (x != a) x,
+                      ]);
+                    },
+                  ),
+                ],
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+class _SetEditor extends StatelessWidget {
+  final WorkflowStep step;
+  final Workflow workflow;
+  const _SetEditor({required this.step, required this.workflow});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.studio;
+    final store = context.read<WorkflowStore>();
+
+    Future<void> update(List<SetVariable> set_) =>
+        _updateStep(store, workflow, step.id, (s) => _copyStep(s, set_: set_));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text('SET VARIABLES', style: t.sectionLabelStyle),
+            const Spacer(),
+            StudioIconButton(
+              icon: CupertinoIcons.add,
+              tooltip: 'Set a variable after this step',
+              size: 22,
+              onTap: () async {
+                final name = await showStudioPrompt(
+                  context,
+                  title: 'Variable name',
+                  hint: 'pool_created',
+                  confirmLabel: 'Next',
+                );
+                if (name == null || name.trim().isEmpty) return;
+                final value = await showStudioPrompt(
+                  context,
+                  title: 'Value (may interpolate)',
+                  hint: 'true  ·  {{pool_id}}',
+                  confirmLabel: 'Add',
+                );
+                if (value == null) return;
+                await update([
+                  ...step.set_,
+                  SetVariable(name: name.trim(), value: value),
+                ]);
+              },
+            ),
+          ],
+        ),
+        if (step.set_.isEmpty)
+          Text(
+            'Set variables after a successful step.',
+            style: TextStyle(color: t.textMuted, fontSize: 10.5),
+          )
+        else
+          for (final v in step.set_)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${v.name} = ${v.value}',
+                      style: TextStyle(
+                        color: t.textSecondary,
+                        fontSize: 11,
+                        fontFamily: 'monospace',
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  StudioIconButton(
+                    icon: CupertinoIcons.xmark,
+                    size: 18,
+                    onTap: () async {
+                      await update([
+                        for (final x in step.set_)
+                          if (x != v) x,
+                      ]);
+                    },
+                  ),
+                ],
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+
 class _RunResults extends StatelessWidget {
   final WorkflowRun? run;
   final bool running;
@@ -1466,8 +2626,11 @@ class _RunResults extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.studio;
-    if (running) {
-      return const Center(child: StudioSpinner(size: 20));
+    final store = context.watch<WorkflowStore>();
+
+    // While running: live progress from the event stream.
+    if (running || store.progress.steps.isNotEmpty && run == null) {
+      return _LiveProgress(store: store);
     }
     final r = run;
     if (r == null) {
@@ -1478,6 +2641,7 @@ class _RunResults extends StatelessWidget {
       );
     }
     final ok = r.status == WorkflowRunStatus.success;
+    final cancelled = r.status == WorkflowRunStatus.cancelled;
     return StudioScroll(
       padding: const EdgeInsets.all(14),
       child: Column(
@@ -1486,78 +2650,378 @@ class _RunResults extends StatelessWidget {
           Row(
             children: [
               Icon(
-                ok ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.xmark_circle_fill,
+                ok
+                    ? CupertinoIcons.checkmark_circle_fill
+                    : cancelled
+                        ? CupertinoIcons.stop_circle_fill
+                        : CupertinoIcons.xmark_circle_fill,
                 size: 16,
-                color: ok ? t.success : t.error,
+                color: ok
+                    ? t.success
+                    : cancelled
+                        ? t.warning
+                        : t.error,
               ),
               const SizedBox(width: 8),
-              Text(
-                ok ? 'Workflow succeeded' : 'Workflow failed',
-                style: TextStyle(
-                  color: ok ? t.success : t.error,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+              Expanded(
+                child: Text(
+                  ok
+                      ? 'Workflow succeeded'
+                      : cancelled
+                          ? 'Workflow cancelled'
+                          : 'Workflow failed',
+                  style: TextStyle(
+                    color: ok
+                        ? t.success
+                        : cancelled
+                            ? t.warning
+                            : t.error,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (r.teardownStatus != null)
+                MethodBadge(
+                  label: 'teardown: ${r.teardownStatus!.name}',
+                  filled: false,
+                ),
+            ],
+          ),
+          if (store.runs.length > 1) ...[
+            const SizedBox(height: 8),
+            _RunHistory(runs: store.runs, current: r),
+          ],
+          const SizedBox(height: 12),
+          for (final s in r.steps)
+            _StepResultCard(
+              result: s,
+              onTap: () => _showStepDetail(context, s),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _showStepDetail(BuildContext context, StepRunResult result) {
+    showStudioOverlay<void>(
+      context,
+      (_, close) => _StepDetailDialog(result: result, close: close),
+    );
+  }
+}
+
+/// Live run progress fed by the event stream.
+class _LiveProgress extends StatelessWidget {
+  final WorkflowStore store;
+  const _LiveProgress({required this.store});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.studio;
+    final progress = store.progress;
+    return StudioScroll(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const StudioSpinner(size: 14),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  progress.currentStepName != null
+                      ? 'Running: ${progress.currentStepName}'
+                      : 'Starting…',
+                  style: TextStyle(
+                    color: t.textPrimary,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          for (final s in r.steps)
-            Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: t.panelRaised,
-                borderRadius: BorderRadius.circular(t.radiusMd),
-                border: Border.all(color: t.borderMuted),
+          for (final s in progress.steps)
+            _StepResultCard(result: s, onTap: () {}),
+        ],
+      ),
+    );
+  }
+}
+
+/// Previous runs of this workflow; tapping one loads it into the panel.
+class _RunHistory extends StatelessWidget {
+  final List<WorkflowRun> runs;
+  final WorkflowRun current;
+  const _RunHistory({required this.runs, required this.current});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.studio;
+    final store = context.read<WorkflowStore>();
+    return SizedBox(
+      height: 26,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          for (final r in runs.take(10))
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: GestureDetector(
+                onTap: () => store.showRun(r),
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: r.id == current.id
+                          ? t.secondary.withValues(alpha: 0.15)
+                          : t.panelRaised,
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(
+                        color: r.id == current.id ? t.secondary : t.borderMuted,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          r.status == WorkflowRunStatus.success
+                              ? CupertinoIcons.checkmark_circle_fill
+                              : r.status == WorkflowRunStatus.cancelled
+                                  ? CupertinoIcons.stop_circle_fill
+                                  : CupertinoIcons.xmark_circle_fill,
+                          size: 10,
+                          color: r.status == WorkflowRunStatus.success
+                              ? t.success
+                              : r.status == WorkflowRunStatus.cancelled
+                                  ? t.warning
+                                  : t.error,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          _runTime(r.startedAt),
+                          style: TextStyle(color: t.textMuted, fontSize: 10),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            ),
+        ],
+      ),
+    );
+  }
+
+  String _runTime(String iso) {
+    final dt = DateTime.tryParse(iso);
+    if (dt == null) return iso;
+    final local = dt.toLocal();
+    return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}:${local.second.toString().padLeft(2, '0')}';
+  }
+}
+
+class _StepResultCard extends StatelessWidget {
+  final StepRunResult result;
+  final VoidCallback onTap;
+  const _StepResultCard({required this.result, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.studio;
+    final s = result;
+    return GestureDetector(
+      onTap: onTap,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: t.panelRaised,
+            borderRadius: BorderRadius.circular(t.radiusMd),
+            border: Border.all(color: t.borderMuted),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  Row(
+                  if (s.isTeardown) ...[
+                    MethodBadge(label: 'teardown', filled: false),
+                    const SizedBox(width: 6),
+                  ],
+                  if (s.skipped) ...[
+                    MethodBadge(label: 'skipped', filled: false),
+                    const SizedBox(width: 6),
+                  ],
+                  Expanded(
+                    child: Text(
+                      s.stepName,
+                      style: TextStyle(
+                        color: t.textPrimary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  if (s.status != null)
+                    MethodBadge(label: '${s.status}', filled: true),
+                  const SizedBox(width: 6),
+                  Text(
+                    '${s.timeMs}ms',
+                    style: TextStyle(color: t.textMuted, fontSize: 10.5),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'action: ${s.actionTaken}',
+                style: TextStyle(color: t.textMuted, fontSize: 10.5),
+              ),
+              if (s.assertions.isNotEmpty)
+                Text(
+                  '${s.assertions.where((a) => a.passed).length}/${s.assertions.length} assertions passed',
+                  style: TextStyle(
+                    color: s.assertions.every((a) => a.passed) ? t.success : t.error,
+                    fontSize: 10.5,
+                  ),
+                ),
+              if (s.extracted.isNotEmpty)
+                for (final e in s.extracted)
+                  Text(
+                    '${e.name} = ${e.value}',
+                    style: TextStyle(
+                      color: t.secondary,
+                      fontSize: 10.5,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+              if (s.error != null)
+                Text(
+                  s.error!,
+                  style: TextStyle(color: t.error, fontSize: 10.5),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Step run detail: assertions, extracted values, and the secret-masked
+/// request/response snapshots.
+class _StepDetailDialog extends StatelessWidget {
+  final StepRunResult result;
+  final void Function([void value]) close;
+  const _StepDetailDialog({required this.result, required this.close});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.studio;
+    final s = result;
+    return StudioModal(
+      title: s.stepName,
+      width: 620,
+      height: 520,
+      onClose: () => close(),
+      child: StudioScroll(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (s.assertions.isNotEmpty) ...[
+              Text('ASSERTIONS', style: t.sectionLabelStyle),
+              for (final a in s.assertions)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Row(
                     children: [
+                      Icon(
+                        a.passed
+                            ? CupertinoIcons.checkmark_circle_fill
+                            : CupertinoIcons.xmark_circle_fill,
+                        size: 12,
+                        color: a.passed ? t.success : t.error,
+                      ),
+                      const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          s.stepName,
-                          style: TextStyle(
-                            color: t.textPrimary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          '${a.path} → ${a.actual ?? '(missing)'}${a.message != null ? '  (${a.message})' : ''}',
+                          style: TextStyle(color: t.textSecondary, fontSize: 11),
                         ),
-                      ),
-                      if (s.status != null)
-                        MethodBadge(label: '${s.status}', filled: true),
-                      const SizedBox(width: 6),
-                      Text(
-                        '${s.timeMs}ms',
-                        style: TextStyle(color: t.textMuted, fontSize: 10.5),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'action: ${s.actionTaken}',
-                    style: TextStyle(color: t.textMuted, fontSize: 10.5),
-                  ),
-                  if (s.extracted.isNotEmpty)
-                    for (final e in s.extracted)
-                      Text(
-                        '${e.name} = ${e.value}',
-                        style: TextStyle(
-                          color: t.secondary,
-                          fontSize: 10.5,
-                          fontFamily: 'monospace',
-                        ),
-                      ),
-                  if (s.error != null)
-                    Text(
-                      s.error!,
-                      style: TextStyle(color: t.error, fontSize: 10.5),
-                    ),
-                ],
+                ),
+              const SizedBox(height: 12),
+            ],
+            if (s.request != null) ...[
+              Text('REQUEST', style: t.sectionLabelStyle),
+              const SizedBox(height: 4),
+              _snapshotBox(
+                t,
+                '${s.request!.method} ${s.request!.url}',
+                [
+                  for (final h in s.request!.headers)
+                    if (h.enabled) '${h.key}: ${h.value}',
+                  if (s.request!.body != null) '',
+                  if (s.request!.body != null) s.request!.body!,
+                ].join('\n'),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (s.response != null) ...[
+              Text('RESPONSE', style: t.sectionLabelStyle),
+              const SizedBox(height: 4),
+              _snapshotBox(
+                t,
+                'status ${s.response!.status}',
+                s.response!.body,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _snapshotBox(StudioTheme t, String title, String body) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: t.panelRaised,
+        borderRadius: BorderRadius.circular(t.radiusMd),
+        border: Border.all(color: t.borderMuted),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              color: t.textPrimary,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              fontFamily: 'monospace',
+            ),
+          ),
+          if (body.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              body.length > 4000 ? '${body.substring(0, 4000)}…' : body,
+              style: TextStyle(
+                color: t.textSecondary,
+                fontSize: 10.5,
+                fontFamily: 'monospace',
               ),
             ),
+          ],
         ],
       ),
     );

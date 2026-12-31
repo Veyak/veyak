@@ -44,16 +44,6 @@ fn extract_value(response: &veyak_models::ApiResponse, path: &str) -> Option<Str
     }
     let body_path = path.strip_prefix("body.").unwrap_or(path);
     let json: serde_json::Value = serde_json::from_str(&response.body).ok()?;
-    if body_path.starts_with('$') {
-        // JSONPath.
-        let parsed = JsonPath::parse(body_path).ok()?;
-        let nodes = parsed.query(&json);
-        let first = nodes.first()?;
-        return Some(match first {
-            serde_json::Value::String(s) => s.clone(),
-            other => other.to_string(),
-        });
-    }
     let mut cur = &json;
     for part in body_path.split('.') {
         cur = match cur {
@@ -898,13 +888,11 @@ pub async fn run_workflow(
             cancel.as_ref(),
         )
         .await;
-        let mut masked = result.clone();
-        mask_step_secrets(&mut masked, &run_vars.secret_values);
         emit(
             &events,
             WorkflowRunEvent::StepFinished {
                 run_id: run_id.clone(),
-                result: Box::new(masked),
+                result: Box::new(result.clone()),
             },
         );
         match outcome {
@@ -1021,14 +1009,6 @@ pub async fn run_workflow(
                     continue;
                 }
             }
-            emit(
-                &events,
-                WorkflowRunEvent::StepStarted {
-                    run_id: run_id.clone(),
-                    step_id: step.id.clone(),
-                    step_name: step.name.clone(),
-                },
-            );
             let (mut result, _outcome) = execute_step(
                 state,
                 &workflow,
@@ -1039,15 +1019,6 @@ pub async fn run_workflow(
                 cancel.as_ref(),
             )
             .await;
-            let mut masked = result.clone();
-            mask_step_secrets(&mut masked, &run_vars.secret_values);
-            emit(
-                &events,
-                WorkflowRunEvent::StepFinished {
-                    run_id: run_id.clone(),
-                    result: Box::new(masked),
-                },
-            );
             result.action_taken = if result.error.is_some() {
                 "fail".to_string()
             } else {
@@ -1060,17 +1031,17 @@ pub async fn run_workflow(
     }
 
     run.finished_at = Some(now_iso());
-    // Mask secrets before the run is persisted or returned — the real
+    // Mask secrets before the run is persisted or emitted — the real
     // values only ever live in the in-memory variable map.
     mask_run_secrets(&mut run, &run_vars.secret_values);
+    db::workflows::save_run(&state.data_dir, workspace_id, &run)?;
     emit(
         &events,
         WorkflowRunEvent::RunFinished {
             run_id: run_id.clone(),
-            status: run.status,
+            run: Box::new(run.clone()),
         },
     );
-    db::workflows::save_run(&state.data_dir, workspace_id, &run)?;
     // Retention: keep only the newest N runs per workflow.
     let keep = db::settings::get_settings(&state.data_dir)
         .map(|s| s.workflow_run_retention)
@@ -1088,36 +1059,28 @@ pub async fn run_workflow(
 /// matches the built-in secret pattern.
 fn mask_run_secrets(run: &mut WorkflowRun, secret_values: &[String]) {
     for step in &mut run.steps {
-        mask_step_secrets(step, secret_values);
-    }
-}
-
-/// Mask one step result: secret extracted values, Authorization-style
-/// headers, and any occurrence of a secret value in the snapshots. Used
-/// both for the persisted run and for live progress events, which must
-/// never leak secrets either.
-fn mask_step_secrets(step: &mut StepRunResult, secret_values: &[String]) {
-    for value in &mut step.extracted {
-        if value.secret || is_secret_variable_name(&value.name) {
-            value.value = "***".to_string();
-        }
-    }
-    if let Some(req) = &mut step.request {
-        for h in &mut req.headers {
-            if is_secret_variable_name(&h.key) {
-                h.value = "***".to_string();
+        for value in &mut step.extracted {
+            if value.secret || is_secret_variable_name(&value.name) {
+                value.value = "***".to_string();
             }
         }
-        mask_secret_occurrences(&mut req.url, secret_values);
-        if let Some(body) = &mut req.body {
-            mask_secret_occurrences(body, secret_values);
+        if let Some(req) = &mut step.request {
+            for h in &mut req.headers {
+                if is_secret_variable_name(&h.key) {
+                    h.value = "***".to_string();
+                }
+            }
+            mask_secret_occurrences(&mut req.url, secret_values);
+            if let Some(body) = &mut req.body {
+                mask_secret_occurrences(body, secret_values);
+            }
         }
-    }
-    if let Some(resp) = &mut step.response {
-        for v in resp.headers.values_mut() {
-            mask_secret_occurrences(v, secret_values);
+        if let Some(resp) = &mut step.response {
+            for v in resp.headers.values_mut() {
+                mask_secret_occurrences(v, secret_values);
+            }
+            mask_secret_occurrences(&mut resp.body, secret_values);
         }
-        mask_secret_occurrences(&mut resp.body, secret_values);
     }
 }
 

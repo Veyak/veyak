@@ -897,70 +897,25 @@ class _$StepAction_RetryCopyWithImpl<$Res>
 
 /// @nodoc
 mixin _$WorkflowRunEvent {
-  String get runId;
-
-  /// Create a copy of WorkflowRunEvent
-  /// with the given fields replaced by the non-null parameter values.
-  @JsonKey(includeFromJson: false, includeToJson: false)
-  @pragma('vm:prefer-inline')
-  $WorkflowRunEventCopyWith<WorkflowRunEvent> get copyWith =>
-      _$WorkflowRunEventCopyWithImpl<WorkflowRunEvent>(
-          this as WorkflowRunEvent, _$identity);
-
   @override
   bool operator ==(Object other) {
-    final _this = this as WorkflowRunEvent;
     return identical(this, other) ||
-        (other.runtimeType == runtimeType &&
-            other is WorkflowRunEvent &&
-            (identical(other.runId, _this.runId) ||
-                other.runId == _this.runId));
+        (other.runtimeType == runtimeType && other is WorkflowRunEvent);
   }
 
   @override
-  int get hashCode {
-    final _this = this as WorkflowRunEvent;
-    return Object.hash(runtimeType, _this.runId);
-  }
+  int get hashCode => runtimeType.hashCode;
 
   @override
   String toString() {
-    final _this = this as WorkflowRunEvent;
-    return 'WorkflowRunEvent(runId: ${_this.runId})';
+    return 'WorkflowRunEvent()';
   }
 }
 
 /// @nodoc
-abstract mixin class $WorkflowRunEventCopyWith<$Res> {
-  factory $WorkflowRunEventCopyWith(
-          WorkflowRunEvent value, $Res Function(WorkflowRunEvent) _then) =
-      _$WorkflowRunEventCopyWithImpl;
-  @useResult
-  $Res call({String runId});
-}
-
-/// @nodoc
-class _$WorkflowRunEventCopyWithImpl<$Res>
-    implements $WorkflowRunEventCopyWith<$Res> {
-  _$WorkflowRunEventCopyWithImpl(this._self, this._then);
-
-  final WorkflowRunEvent _self;
-  final $Res Function(WorkflowRunEvent) _then;
-
-  /// Create a copy of WorkflowRunEvent
-  /// with the given fields replaced by the non-null parameter values.
-  @pragma('vm:prefer-inline')
-  @override
-  $Res call({
-    Object? runId = null,
-  }) {
-    return _then(_self.copyWith(
-      runId: null == runId
-          ? _self.runId
-          : runId // ignore: cast_nullable_to_non_nullable
-              as String,
-    ));
-  }
+class $WorkflowRunEventCopyWith<$Res> {
+  $WorkflowRunEventCopyWith(
+      WorkflowRunEvent _, $Res Function(WorkflowRunEvent) __);
 }
 
 /// Adds pattern-matching-related methods to [WorkflowRunEvent].
@@ -983,6 +938,7 @@ extension WorkflowRunEventPatterns on WorkflowRunEvent {
     TResult Function(WorkflowRunEvent_StepStarted value)? stepStarted,
     TResult Function(WorkflowRunEvent_StepFinished value)? stepFinished,
     TResult Function(WorkflowRunEvent_RunFinished value)? runFinished,
+    TResult Function(WorkflowRunEvent_RunError value)? runError,
     required TResult orElse(),
   }) {
     final _that = this;
@@ -995,6 +951,8 @@ extension WorkflowRunEventPatterns on WorkflowRunEvent {
         return stepFinished(_that);
       case WorkflowRunEvent_RunFinished() when runFinished != null:
         return runFinished(_that);
+      case WorkflowRunEvent_RunError() when runError != null:
+        return runError(_that);
       case _:
         return orElse();
     }
@@ -1019,6 +977,7 @@ extension WorkflowRunEventPatterns on WorkflowRunEvent {
     required TResult Function(WorkflowRunEvent_StepStarted value) stepStarted,
     required TResult Function(WorkflowRunEvent_StepFinished value) stepFinished,
     required TResult Function(WorkflowRunEvent_RunFinished value) runFinished,
+    required TResult Function(WorkflowRunEvent_RunError value) runError,
   }) {
     final _that = this;
     switch (_that) {
@@ -1030,6 +989,8 @@ extension WorkflowRunEventPatterns on WorkflowRunEvent {
         return stepFinished(_that);
       case WorkflowRunEvent_RunFinished():
         return runFinished(_that);
+      case WorkflowRunEvent_RunError():
+        return runError(_that);
     }
   }
 
@@ -1051,6 +1012,7 @@ extension WorkflowRunEventPatterns on WorkflowRunEvent {
     TResult? Function(WorkflowRunEvent_StepStarted value)? stepStarted,
     TResult? Function(WorkflowRunEvent_StepFinished value)? stepFinished,
     TResult? Function(WorkflowRunEvent_RunFinished value)? runFinished,
+    TResult? Function(WorkflowRunEvent_RunError value)? runError,
   }) {
     final _that = this;
     switch (_that) {
@@ -1062,6 +1024,8 @@ extension WorkflowRunEventPatterns on WorkflowRunEvent {
         return stepFinished(_that);
       case WorkflowRunEvent_RunFinished() when runFinished != null:
         return runFinished(_that);
+      case WorkflowRunEvent_RunError() when runError != null:
+        return runError(_that);
       case _:
         return null;
     }
@@ -1084,7 +1048,8 @@ extension WorkflowRunEventPatterns on WorkflowRunEvent {
     TResult Function(String runId)? runStarted,
     TResult Function(String runId, String stepId, String stepName)? stepStarted,
     TResult Function(String runId, StepRunResult result)? stepFinished,
-    TResult Function(String runId, WorkflowRunStatus status)? runFinished,
+    TResult Function(String runId, WorkflowRun run)? runFinished,
+    TResult Function(String message)? runError,
     required TResult orElse(),
   }) {
     final _that = this;
@@ -1096,7 +1061,9 @@ extension WorkflowRunEventPatterns on WorkflowRunEvent {
       case WorkflowRunEvent_StepFinished() when stepFinished != null:
         return stepFinished(_that.runId, _that.result);
       case WorkflowRunEvent_RunFinished() when runFinished != null:
-        return runFinished(_that.runId, _that.status);
+        return runFinished(_that.runId, _that.run);
+      case WorkflowRunEvent_RunError() when runError != null:
+        return runError(_that.message);
       case _:
         return orElse();
     }
@@ -1121,8 +1088,8 @@ extension WorkflowRunEventPatterns on WorkflowRunEvent {
     required TResult Function(String runId, String stepId, String stepName)
         stepStarted,
     required TResult Function(String runId, StepRunResult result) stepFinished,
-    required TResult Function(String runId, WorkflowRunStatus status)
-        runFinished,
+    required TResult Function(String runId, WorkflowRun run) runFinished,
+    required TResult Function(String message) runError,
   }) {
     final _that = this;
     switch (_that) {
@@ -1133,7 +1100,9 @@ extension WorkflowRunEventPatterns on WorkflowRunEvent {
       case WorkflowRunEvent_StepFinished():
         return stepFinished(_that.runId, _that.result);
       case WorkflowRunEvent_RunFinished():
-        return runFinished(_that.runId, _that.status);
+        return runFinished(_that.runId, _that.run);
+      case WorkflowRunEvent_RunError():
+        return runError(_that.message);
     }
   }
 
@@ -1155,7 +1124,8 @@ extension WorkflowRunEventPatterns on WorkflowRunEvent {
     TResult? Function(String runId, String stepId, String stepName)?
         stepStarted,
     TResult? Function(String runId, StepRunResult result)? stepFinished,
-    TResult? Function(String runId, WorkflowRunStatus status)? runFinished,
+    TResult? Function(String runId, WorkflowRun run)? runFinished,
+    TResult? Function(String message)? runError,
   }) {
     final _that = this;
     switch (_that) {
@@ -1166,7 +1136,9 @@ extension WorkflowRunEventPatterns on WorkflowRunEvent {
       case WorkflowRunEvent_StepFinished() when stepFinished != null:
         return stepFinished(_that.runId, _that.result);
       case WorkflowRunEvent_RunFinished() when runFinished != null:
-        return runFinished(_that.runId, _that.status);
+        return runFinished(_that.runId, _that.run);
+      case WorkflowRunEvent_RunError() when runError != null:
+        return runError(_that.message);
       case _:
         return null;
     }
@@ -1178,12 +1150,10 @@ extension WorkflowRunEventPatterns on WorkflowRunEvent {
 class WorkflowRunEvent_RunStarted extends WorkflowRunEvent {
   const WorkflowRunEvent_RunStarted({required this.runId}) : super._();
 
-  @override
   final String runId;
 
   /// Create a copy of WorkflowRunEvent
   /// with the given fields replaced by the non-null parameter values.
-  @override
   @JsonKey(includeFromJson: false, includeToJson: false)
   @pragma('vm:prefer-inline')
   $WorkflowRunEvent_RunStartedCopyWith<WorkflowRunEvent_RunStarted>
@@ -1216,7 +1186,6 @@ abstract mixin class $WorkflowRunEvent_RunStartedCopyWith<$Res>
           WorkflowRunEvent_RunStarted value,
           $Res Function(WorkflowRunEvent_RunStarted) _then) =
       _$WorkflowRunEvent_RunStartedCopyWithImpl;
-  @override
   @useResult
   $Res call({String runId});
 }
@@ -1231,7 +1200,6 @@ class _$WorkflowRunEvent_RunStartedCopyWithImpl<$Res>
 
   /// Create a copy of WorkflowRunEvent
   /// with the given fields replaced by the non-null parameter values.
-  @override
   @pragma('vm:prefer-inline')
   $Res call({
     Object? runId = null,
@@ -1252,14 +1220,12 @@ class WorkflowRunEvent_StepStarted extends WorkflowRunEvent {
       {required this.runId, required this.stepId, required this.stepName})
       : super._();
 
-  @override
   final String runId;
   final String stepId;
   final String stepName;
 
   /// Create a copy of WorkflowRunEvent
   /// with the given fields replaced by the non-null parameter values.
-  @override
   @JsonKey(includeFromJson: false, includeToJson: false)
   @pragma('vm:prefer-inline')
   $WorkflowRunEvent_StepStartedCopyWith<WorkflowRunEvent_StepStarted>
@@ -1295,7 +1261,6 @@ abstract mixin class $WorkflowRunEvent_StepStartedCopyWith<$Res>
           WorkflowRunEvent_StepStarted value,
           $Res Function(WorkflowRunEvent_StepStarted) _then) =
       _$WorkflowRunEvent_StepStartedCopyWithImpl;
-  @override
   @useResult
   $Res call({String runId, String stepId, String stepName});
 }
@@ -1310,7 +1275,6 @@ class _$WorkflowRunEvent_StepStartedCopyWithImpl<$Res>
 
   /// Create a copy of WorkflowRunEvent
   /// with the given fields replaced by the non-null parameter values.
-  @override
   @pragma('vm:prefer-inline')
   $Res call({
     Object? runId = null,
@@ -1341,13 +1305,11 @@ class WorkflowRunEvent_StepFinished extends WorkflowRunEvent {
       {required this.runId, required this.result})
       : super._();
 
-  @override
   final String runId;
   final StepRunResult result;
 
   /// Create a copy of WorkflowRunEvent
   /// with the given fields replaced by the non-null parameter values.
-  @override
   @JsonKey(includeFromJson: false, includeToJson: false)
   @pragma('vm:prefer-inline')
   $WorkflowRunEvent_StepFinishedCopyWith<WorkflowRunEvent_StepFinished>
@@ -1381,7 +1343,6 @@ abstract mixin class $WorkflowRunEvent_StepFinishedCopyWith<$Res>
           WorkflowRunEvent_StepFinished value,
           $Res Function(WorkflowRunEvent_StepFinished) _then) =
       _$WorkflowRunEvent_StepFinishedCopyWithImpl;
-  @override
   @useResult
   $Res call({String runId, StepRunResult result});
 }
@@ -1396,7 +1357,6 @@ class _$WorkflowRunEvent_StepFinishedCopyWithImpl<$Res>
 
   /// Create a copy of WorkflowRunEvent
   /// with the given fields replaced by the non-null parameter values.
-  @override
   @pragma('vm:prefer-inline')
   $Res call({
     Object? runId = null,
@@ -1418,17 +1378,14 @@ class _$WorkflowRunEvent_StepFinishedCopyWithImpl<$Res>
 /// @nodoc
 
 class WorkflowRunEvent_RunFinished extends WorkflowRunEvent {
-  const WorkflowRunEvent_RunFinished(
-      {required this.runId, required this.status})
+  const WorkflowRunEvent_RunFinished({required this.runId, required this.run})
       : super._();
 
-  @override
   final String runId;
-  final WorkflowRunStatus status;
+  final WorkflowRun run;
 
   /// Create a copy of WorkflowRunEvent
   /// with the given fields replaced by the non-null parameter values.
-  @override
   @JsonKey(includeFromJson: false, includeToJson: false)
   @pragma('vm:prefer-inline')
   $WorkflowRunEvent_RunFinishedCopyWith<WorkflowRunEvent_RunFinished>
@@ -1441,17 +1398,17 @@ class WorkflowRunEvent_RunFinished extends WorkflowRunEvent {
         (other.runtimeType == runtimeType &&
             other is WorkflowRunEvent_RunFinished &&
             (identical(other.runId, runId) || other.runId == runId) &&
-            (identical(other.status, status) || other.status == status));
+            (identical(other.run, run) || other.run == run));
   }
 
   @override
   int get hashCode {
-    return Object.hash(runtimeType, runId, status);
+    return Object.hash(runtimeType, runId, run);
   }
 
   @override
   String toString() {
-    return 'WorkflowRunEvent.runFinished(runId: $runId, status: $status)';
+    return 'WorkflowRunEvent.runFinished(runId: $runId, run: $run)';
   }
 }
 
@@ -1462,9 +1419,8 @@ abstract mixin class $WorkflowRunEvent_RunFinishedCopyWith<$Res>
           WorkflowRunEvent_RunFinished value,
           $Res Function(WorkflowRunEvent_RunFinished) _then) =
       _$WorkflowRunEvent_RunFinishedCopyWithImpl;
-  @override
   @useResult
-  $Res call({String runId, WorkflowRunStatus status});
+  $Res call({String runId, WorkflowRun run});
 }
 
 /// @nodoc
@@ -1477,21 +1433,87 @@ class _$WorkflowRunEvent_RunFinishedCopyWithImpl<$Res>
 
   /// Create a copy of WorkflowRunEvent
   /// with the given fields replaced by the non-null parameter values.
-  @override
   @pragma('vm:prefer-inline')
   $Res call({
     Object? runId = null,
-    Object? status = null,
+    Object? run = null,
   }) {
     return _then(WorkflowRunEvent_RunFinished(
       runId: null == runId
           ? _self.runId
           : runId // ignore: cast_nullable_to_non_nullable
               as String,
-      status: null == status
-          ? _self.status
-          : status // ignore: cast_nullable_to_non_nullable
-              as WorkflowRunStatus,
+      run: null == run
+          ? _self.run
+          : run // ignore: cast_nullable_to_non_nullable
+              as WorkflowRun,
+    ));
+  }
+}
+
+/// @nodoc
+
+class WorkflowRunEvent_RunError extends WorkflowRunEvent {
+  const WorkflowRunEvent_RunError({required this.message}) : super._();
+
+  final String message;
+
+  /// Create a copy of WorkflowRunEvent
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  $WorkflowRunEvent_RunErrorCopyWith<WorkflowRunEvent_RunError> get copyWith =>
+      _$WorkflowRunEvent_RunErrorCopyWithImpl<WorkflowRunEvent_RunError>(
+          this, _$identity);
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is WorkflowRunEvent_RunError &&
+            (identical(other.message, message) || other.message == message));
+  }
+
+  @override
+  int get hashCode {
+    return Object.hash(runtimeType, message);
+  }
+
+  @override
+  String toString() {
+    return 'WorkflowRunEvent.runError(message: $message)';
+  }
+}
+
+/// @nodoc
+abstract mixin class $WorkflowRunEvent_RunErrorCopyWith<$Res>
+    implements $WorkflowRunEventCopyWith<$Res> {
+  factory $WorkflowRunEvent_RunErrorCopyWith(WorkflowRunEvent_RunError value,
+          $Res Function(WorkflowRunEvent_RunError) _then) =
+      _$WorkflowRunEvent_RunErrorCopyWithImpl;
+  @useResult
+  $Res call({String message});
+}
+
+/// @nodoc
+class _$WorkflowRunEvent_RunErrorCopyWithImpl<$Res>
+    implements $WorkflowRunEvent_RunErrorCopyWith<$Res> {
+  _$WorkflowRunEvent_RunErrorCopyWithImpl(this._self, this._then);
+
+  final WorkflowRunEvent_RunError _self;
+  final $Res Function(WorkflowRunEvent_RunError) _then;
+
+  /// Create a copy of WorkflowRunEvent
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  $Res call({
+    Object? message = null,
+  }) {
+    return _then(WorkflowRunEvent_RunError(
+      message: null == message
+          ? _self.message
+          : message // ignore: cast_nullable_to_non_nullable
+              as String,
     ));
   }
 }
