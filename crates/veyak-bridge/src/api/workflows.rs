@@ -37,6 +37,44 @@ pub async fn run_workflow(
         .map_err(|e| e.to_string())
 }
 
+/// Run a workflow, streaming live progress events (RunStarted / StepStarted
+/// / StepFinished / RunFinished) to `sink` as they happen. Returns the
+/// finished run record.
+pub async fn run_workflow_stream(
+    workspaceid: String,
+    workflowid: String,
+    inputs: std::collections::HashMap<String, String>,
+    sink: crate::frb_generated::StreamSink<veyak_models::WorkflowRunEvent>,
+) -> Result<WorkflowRun, String> {
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let forward = tokio::spawn(async move {
+        while let Some(event) = rx.recv().await {
+            if sink.add(event).is_err() {
+                break;
+            }
+        }
+    });
+    let result = veyak_core::workflow::run_workflow(
+        crate::core(),
+        &workspaceid,
+        &workflowid,
+        inputs,
+        None,
+        Some(tx),
+    )
+    .await
+    .map_err(|e| e.to_string());
+    let _ = forward.await;
+    result
+}
+
+/// Cancel an active workflow run by run id.
+pub async fn cancel_workflow_run(runid: String) -> Result<(), String> {
+    veyak_core::commands::workflows::cancel_workflow_run(crate::core(), runid)
+        .await
+        .map_err(|e| e.to_string())
+}
+
 pub async fn list_workflow_runs(
     workspaceid: String,
     workflowid: String,

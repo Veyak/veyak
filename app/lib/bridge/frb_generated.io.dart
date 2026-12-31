@@ -38,6 +38,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GraphQlResponsePtr
 
 CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr => wire._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGrpcResponsePtr;
 
+CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_ResponseSnapshotPtr => wire._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshotPtr;
+
 
 
                   @protected AnyhowException dco_decode_AnyhowException(dynamic raw);
@@ -50,17 +52,23 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected GrpcResponse dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGrpcResponse(dynamic raw);
 
+@protected ResponseSnapshot dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot(dynamic raw);
+
 @protected ApiResponse dco_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerApiResponse(dynamic raw);
 
 @protected GraphQlResponse dco_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGraphQlResponse(dynamic raw);
 
 @protected GrpcResponse dco_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGrpcResponse(dynamic raw);
 
+@protected ResponseSnapshot dco_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot(dynamic raw);
+
 @protected ApiResponse dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerApiResponse(dynamic raw);
 
 @protected GraphQlResponse dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGraphQlResponse(dynamic raw);
 
 @protected GrpcResponse dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGrpcResponse(dynamic raw);
+
+@protected ResponseSnapshot dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot(dynamic raw);
 
 @protected Map<String, String> dco_decode_Map_String_String_None(dynamic raw);
 
@@ -72,7 +80,11 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected GrpcResponse dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGrpcResponse(dynamic raw);
 
+@protected ResponseSnapshot dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot(dynamic raw);
+
 @protected RustStreamSink<CoreEventDto> dco_decode_StreamSink_core_event_dto_Sse(dynamic raw);
+
+@protected RustStreamSink<WorkflowRunEvent> dco_decode_StreamSink_workflow_run_event_Sse(dynamic raw);
 
 @protected String dco_decode_String(dynamic raw);
 
@@ -114,6 +126,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected BTreeMapStringString dco_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBTreeMapStringString(dynamic raw);
 
+@protected ResponseSnapshot dco_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot(dynamic raw);
+
 @protected ApiKeyAuth dco_decode_box_autoadd_api_key_auth(dynamic raw);
 
 @protected ApiRequest dco_decode_box_autoadd_api_request(dynamic raw);
@@ -139,6 +153,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected ImportFormat dco_decode_box_autoadd_import_format(dynamic raw);
 
 @protected RequestItem dco_decode_box_autoadd_request_item(dynamic raw);
+
+@protected RequestSnapshot dco_decode_box_autoadd_request_snapshot(dynamic raw);
 
 @protected RetryBackoff dco_decode_box_autoadd_retry_backoff(dynamic raw);
 
@@ -167,6 +183,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected WsSavedMessage dco_decode_box_autoadd_ws_saved_message(dynamic raw);
 
 @protected GraphQlTypeRef dco_decode_box_graph_ql_type_ref(dynamic raw);
+
+@protected StepRunResult dco_decode_box_step_run_result(dynamic raw);
 
 @protected Collection dco_decode_collection(dynamic raw);
 
@@ -332,6 +350,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected BTreeMapStringString? dco_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBTreeMapStringString(dynamic raw);
 
+@protected ResponseSnapshot? dco_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot(dynamic raw);
+
 @protected ApiKeyAuth? dco_decode_opt_box_autoadd_api_key_auth(dynamic raw);
 
 @protected AuthConfig? dco_decode_opt_box_autoadd_auth_config(dynamic raw);
@@ -347,6 +367,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected Condition? dco_decode_opt_box_autoadd_condition(dynamic raw);
 
 @protected ImportFormat? dco_decode_opt_box_autoadd_import_format(dynamic raw);
+
+@protected RequestSnapshot? dco_decode_opt_box_autoadd_request_snapshot(dynamic raw);
 
 @protected RetryBackoff? dco_decode_opt_box_autoadd_retry_backoff(dynamic raw);
 
@@ -389,6 +411,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected RequestBody dco_decode_request_body(dynamic raw);
 
 @protected RequestItem dco_decode_request_item(dynamic raw);
+
+@protected RequestSnapshot dco_decode_request_snapshot(dynamic raw);
 
 @protected RetryBackoff dco_decode_retry_backoff(dynamic raw);
 
@@ -444,6 +468,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected WorkflowRun dco_decode_workflow_run(dynamic raw);
 
+@protected WorkflowRunEvent dco_decode_workflow_run_event(dynamic raw);
+
 @protected WorkflowRunStatus dco_decode_workflow_run_status(dynamic raw);
 
 @protected WorkflowStep dco_decode_workflow_step(dynamic raw);
@@ -462,17 +488,23 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected GrpcResponse sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGrpcResponse(SseDeserializer deserializer);
 
+@protected ResponseSnapshot sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot(SseDeserializer deserializer);
+
 @protected ApiResponse sse_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerApiResponse(SseDeserializer deserializer);
 
 @protected GraphQlResponse sse_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGraphQlResponse(SseDeserializer deserializer);
 
 @protected GrpcResponse sse_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGrpcResponse(SseDeserializer deserializer);
 
+@protected ResponseSnapshot sse_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot(SseDeserializer deserializer);
+
 @protected ApiResponse sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerApiResponse(SseDeserializer deserializer);
 
 @protected GraphQlResponse sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGraphQlResponse(SseDeserializer deserializer);
 
 @protected GrpcResponse sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGrpcResponse(SseDeserializer deserializer);
+
+@protected ResponseSnapshot sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot(SseDeserializer deserializer);
 
 @protected Map<String, String> sse_decode_Map_String_String_None(SseDeserializer deserializer);
 
@@ -484,7 +516,11 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected GrpcResponse sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGrpcResponse(SseDeserializer deserializer);
 
+@protected ResponseSnapshot sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot(SseDeserializer deserializer);
+
 @protected RustStreamSink<CoreEventDto> sse_decode_StreamSink_core_event_dto_Sse(SseDeserializer deserializer);
+
+@protected RustStreamSink<WorkflowRunEvent> sse_decode_StreamSink_workflow_run_event_Sse(SseDeserializer deserializer);
 
 @protected String sse_decode_String(SseDeserializer deserializer);
 
@@ -526,6 +562,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected BTreeMapStringString sse_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBTreeMapStringString(SseDeserializer deserializer);
 
+@protected ResponseSnapshot sse_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot(SseDeserializer deserializer);
+
 @protected ApiKeyAuth sse_decode_box_autoadd_api_key_auth(SseDeserializer deserializer);
 
 @protected ApiRequest sse_decode_box_autoadd_api_request(SseDeserializer deserializer);
@@ -551,6 +589,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected ImportFormat sse_decode_box_autoadd_import_format(SseDeserializer deserializer);
 
 @protected RequestItem sse_decode_box_autoadd_request_item(SseDeserializer deserializer);
+
+@protected RequestSnapshot sse_decode_box_autoadd_request_snapshot(SseDeserializer deserializer);
 
 @protected RetryBackoff sse_decode_box_autoadd_retry_backoff(SseDeserializer deserializer);
 
@@ -579,6 +619,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected WsSavedMessage sse_decode_box_autoadd_ws_saved_message(SseDeserializer deserializer);
 
 @protected GraphQlTypeRef sse_decode_box_graph_ql_type_ref(SseDeserializer deserializer);
+
+@protected StepRunResult sse_decode_box_step_run_result(SseDeserializer deserializer);
 
 @protected Collection sse_decode_collection(SseDeserializer deserializer);
 
@@ -744,6 +786,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected BTreeMapStringString? sse_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBTreeMapStringString(SseDeserializer deserializer);
 
+@protected ResponseSnapshot? sse_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot(SseDeserializer deserializer);
+
 @protected ApiKeyAuth? sse_decode_opt_box_autoadd_api_key_auth(SseDeserializer deserializer);
 
 @protected AuthConfig? sse_decode_opt_box_autoadd_auth_config(SseDeserializer deserializer);
@@ -759,6 +803,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected Condition? sse_decode_opt_box_autoadd_condition(SseDeserializer deserializer);
 
 @protected ImportFormat? sse_decode_opt_box_autoadd_import_format(SseDeserializer deserializer);
+
+@protected RequestSnapshot? sse_decode_opt_box_autoadd_request_snapshot(SseDeserializer deserializer);
 
 @protected RetryBackoff? sse_decode_opt_box_autoadd_retry_backoff(SseDeserializer deserializer);
 
@@ -801,6 +847,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected RequestBody sse_decode_request_body(SseDeserializer deserializer);
 
 @protected RequestItem sse_decode_request_item(SseDeserializer deserializer);
+
+@protected RequestSnapshot sse_decode_request_snapshot(SseDeserializer deserializer);
 
 @protected RetryBackoff sse_decode_retry_backoff(SseDeserializer deserializer);
 
@@ -856,6 +904,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected WorkflowRun sse_decode_workflow_run(SseDeserializer deserializer);
 
+@protected WorkflowRunEvent sse_decode_workflow_run_event(SseDeserializer deserializer);
+
 @protected WorkflowRunStatus sse_decode_workflow_run_status(SseDeserializer deserializer);
 
 @protected WorkflowStep sse_decode_workflow_step(SseDeserializer deserializer);
@@ -874,17 +924,23 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected void sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGrpcResponse(GrpcResponse self, SseSerializer serializer);
 
+@protected void sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot(ResponseSnapshot self, SseSerializer serializer);
+
 @protected void sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerApiResponse(ApiResponse self, SseSerializer serializer);
 
 @protected void sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGraphQlResponse(GraphQlResponse self, SseSerializer serializer);
 
 @protected void sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGrpcResponse(GrpcResponse self, SseSerializer serializer);
 
+@protected void sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot(ResponseSnapshot self, SseSerializer serializer);
+
 @protected void sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerApiResponse(ApiResponse self, SseSerializer serializer);
 
 @protected void sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGraphQlResponse(GraphQlResponse self, SseSerializer serializer);
 
 @protected void sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGrpcResponse(GrpcResponse self, SseSerializer serializer);
+
+@protected void sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot(ResponseSnapshot self, SseSerializer serializer);
 
 @protected void sse_encode_Map_String_String_None(Map<String, String> self, SseSerializer serializer);
 
@@ -896,7 +952,11 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected void sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGrpcResponse(GrpcResponse self, SseSerializer serializer);
 
+@protected void sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot(ResponseSnapshot self, SseSerializer serializer);
+
 @protected void sse_encode_StreamSink_core_event_dto_Sse(RustStreamSink<CoreEventDto> self, SseSerializer serializer);
+
+@protected void sse_encode_StreamSink_workflow_run_event_Sse(RustStreamSink<WorkflowRunEvent> self, SseSerializer serializer);
 
 @protected void sse_encode_String(String self, SseSerializer serializer);
 
@@ -938,6 +998,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected void sse_encode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBTreeMapStringString(BTreeMapStringString self, SseSerializer serializer);
 
+@protected void sse_encode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot(ResponseSnapshot self, SseSerializer serializer);
+
 @protected void sse_encode_box_autoadd_api_key_auth(ApiKeyAuth self, SseSerializer serializer);
 
 @protected void sse_encode_box_autoadd_api_request(ApiRequest self, SseSerializer serializer);
@@ -963,6 +1025,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected void sse_encode_box_autoadd_import_format(ImportFormat self, SseSerializer serializer);
 
 @protected void sse_encode_box_autoadd_request_item(RequestItem self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_request_snapshot(RequestSnapshot self, SseSerializer serializer);
 
 @protected void sse_encode_box_autoadd_retry_backoff(RetryBackoff self, SseSerializer serializer);
 
@@ -991,6 +1055,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected void sse_encode_box_autoadd_ws_saved_message(WsSavedMessage self, SseSerializer serializer);
 
 @protected void sse_encode_box_graph_ql_type_ref(GraphQlTypeRef self, SseSerializer serializer);
+
+@protected void sse_encode_box_step_run_result(StepRunResult self, SseSerializer serializer);
 
 @protected void sse_encode_collection(Collection self, SseSerializer serializer);
 
@@ -1156,6 +1222,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected void sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBTreeMapStringString(BTreeMapStringString? self, SseSerializer serializer);
 
+@protected void sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot(ResponseSnapshot? self, SseSerializer serializer);
+
 @protected void sse_encode_opt_box_autoadd_api_key_auth(ApiKeyAuth? self, SseSerializer serializer);
 
 @protected void sse_encode_opt_box_autoadd_auth_config(AuthConfig? self, SseSerializer serializer);
@@ -1171,6 +1239,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected void sse_encode_opt_box_autoadd_condition(Condition? self, SseSerializer serializer);
 
 @protected void sse_encode_opt_box_autoadd_import_format(ImportFormat? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_box_autoadd_request_snapshot(RequestSnapshot? self, SseSerializer serializer);
 
 @protected void sse_encode_opt_box_autoadd_retry_backoff(RetryBackoff? self, SseSerializer serializer);
 
@@ -1213,6 +1283,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected void sse_encode_request_body(RequestBody self, SseSerializer serializer);
 
 @protected void sse_encode_request_item(RequestItem self, SseSerializer serializer);
+
+@protected void sse_encode_request_snapshot(RequestSnapshot self, SseSerializer serializer);
 
 @protected void sse_encode_retry_backoff(RetryBackoff self, SseSerializer serializer);
 
@@ -1267,6 +1339,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected void sse_encode_workflow_node_pos(WorkflowNodePos self, SseSerializer serializer);
 
 @protected void sse_encode_workflow_run(WorkflowRun self, SseSerializer serializer);
+
+@protected void sse_encode_workflow_run_event(WorkflowRunEvent self, SseSerializer serializer);
 
 @protected void sse_encode_workflow_run_status(WorkflowRunStatus self, SseSerializer serializer);
 
@@ -1383,6 +1457,28 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
             late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGrpcResponsePtr = _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>('frbgen_veyak_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGrpcResponse');
             late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGrpcResponse = _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerGrpcResponsePtr.asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+            
+            void rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot(
+              ffi.Pointer<ffi.Void> ptr,
+            ) {
+              return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot(
+                ptr,
+              );
+            }
+
+            late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshotPtr = _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>('frbgen_veyak_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot');
+            late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot = _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshotPtr.asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+            
+            void rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot(
+              ffi.Pointer<ffi.Void> ptr,
+            ) {
+              return _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot(
+                ptr,
+              );
+            }
+
+            late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshotPtr = _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>('frbgen_veyak_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot');
+            late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshot = _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResponseSnapshotPtr.asFunction<void Function(ffi.Pointer<ffi.Void>)>();
             
         }
         

@@ -20,6 +20,14 @@ Future<void>  deleteWorkflow({required String workspaceid , required String work
 
 Future<WorkflowRun>  runWorkflow({required String workspaceid , required String workflowid , required Map<String, String> inputs }) => RustLib.instance.api.crateApiWorkflowsRunWorkflow(workspaceid: workspaceid, workflowid: workflowid, inputs: inputs);
 
+/// Run a workflow, streaming live progress events (RunStarted / StepStarted
+/// / StepFinished / RunFinished) to `sink` as they happen. Returns the
+/// finished run record.
+Stream<WorkflowRunEvent>  runWorkflowStream({required String workspaceid , required String workflowid , required Map<String, String> inputs }) => RustLib.instance.api.crateApiWorkflowsRunWorkflowStream(workspaceid: workspaceid, workflowid: workflowid, inputs: inputs);
+
+/// Cancel an active workflow run by run id.
+Future<void>  cancelWorkflowRun({required String runid }) => RustLib.instance.api.crateApiWorkflowsCancelWorkflowRun(runid: runid);
+
 Future<List<WorkflowRun>>  listWorkflowRuns({required String workspaceid , required String workflowid }) => RustLib.instance.api.crateApiWorkflowsListWorkflowRuns(workspaceid: workspaceid, workflowid: workflowid);
 
             

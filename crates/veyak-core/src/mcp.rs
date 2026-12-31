@@ -888,7 +888,26 @@ pub fn tool_descriptors() -> Value {
         },
         {
             "name": "run_workflow",
-            "description": "Execute a workflow end-to-end: runs each step's request, extracts variables, and branches on status codes. Returns the full run record with per-step results.",
+            "description": "Execute a workflow end-to-end: runs each step's request, extracts variables, and branches on status codes. Returns the full run record with per-step results (including request/response snapshots, secret-masked). Optional `inputs` override the workflow's declared input defaults. Only one run per workflow at a time — cancel an active run with cancel_workflow_run.",
+            "inputSchema": schema(
+                json!({
+                    "workflow_id": str_prop("Workflow id"),
+                    "inputs": json!({ "type": "object", "description": "Input overrides: name → value", "additionalProperties": { "type": "string" } }),
+                }),
+                &["workflow_id"],
+            ),
+        },
+        {
+            "name": "cancel_workflow_run",
+            "description": "Cancel an active workflow run by run id (from run_workflow's returned run record). In-flight requests and retry delays abort; teardown steps still run.",
+            "inputSchema": schema(
+                json!({ "run_id": str_prop("Run id") }),
+                &["run_id"],
+            ),
+        },
+        {
+            "name": "validate_workflow",
+            "description": "Validate a workflow definition without executing it: checks step ids, goto targets, request references, extraction/condition syntax and more. Returns a list of human-readable issues (empty = valid).",
             "inputSchema": schema(
                 json!({ "workflow_id": str_prop("Workflow id") }),
                 &["workflow_id"],
@@ -1425,6 +1444,19 @@ pub async fn dispatch_tool(state: &CoreState, name: &str, args: Value) -> Result
                 .map_err(|e| e.to_string())?;
             pretty(&runs)
         }
+        "cancel_workflow_run" => {
+            let run_id = require_str(&args, "run_id")?;
+            workflow_cmds::cancel_workflow_run(state, run_id)
+                .await
+                .map_err(|e| e.to_string())?;
+            Ok("Run cancelled.".to_string())
+        }
+        "validate_workflow" => {
+            let id = require_str(&args, "workflow_id")?;
+            let (_, wf) = resolve_workflow(state, &id).await?;
+            let issues = crate::workflow::validate_workflow(&wf);
+            pretty(&issues)
+        }
         other => Err(format!("Unknown tool: {other}")),
     }
 }
@@ -1501,7 +1533,7 @@ mod tests {
         let result = list_tools_result();
         assert_eq!(result.ttl_ms, Some(CACHE_TTL_MS));
         assert_eq!(result.cache_scope, Some(CacheScope::Public));
-        assert_eq!(result.tools.len(), 48);
+        assert_eq!(result.tools.len(), 50);
         for tool in &result.tools {
             assert!(!tool.name.is_empty());
             assert!(tool.description.is_some());
@@ -1640,5 +1672,65 @@ mod tests {
             .unwrap_err();
             assert!(err.contains("invalid id"), "{tool}: {err}");
         }
+    }
+
+    #[tokio::test]
+    async fn cancel_workflow_run_errors_when_no_active_run() {
+        let state = test_state();
+        let err = dispatch_tool(&state, "cancel_workflow_run", json!({"run_id": "nope"}))
+            .await
+            .unwrap_err();
+        assert!(err.contains("No active workflow run"), "{err}");
+        // Missing argument is a clear error too.
+        let err = dispatch_tool(&state, "cancel_workflow_run", json!({}))
+            .await
+            .unwrap_err();
+        assert!(err.contains("run_id"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn cancel_workflow_run_cancels_a_registered_run() {
+        let state = test_state();
+        let token = state.workflow_runs.register("run-1", "wf-1").unwrap();
+        let out = dispatch_tool(&state, "cancel_workflow_run", json!({"run_id": "run-1"}))
+            .await
+            .unwrap();
+        assert!(out.contains("cancelled"), "{out}");
+        assert!(token.is_cancelled());
+    }
+
+    #[tokio::test]
+    async fn validate_workflow_reports_issues_without_executing() {
+        let state = test_state();
+        // Save a workflow with a goto to a missing step.
+        dispatch_tool(
+            &state,
+            "save_workflow",
+            json!({
+                "workflow": {
+                    "id": "wf-val",
+                    "workspaceId": "default-workspace",
+                    "name": "bad",
+                    "steps": [{
+                        "id": "s1",
+                        "name": "one",
+                        "requestId": "req-1",
+                        "onStatus": [{"status": 200, "action": {"goto": {"step_id": "missing"}}}]
+                    }],
+                    "createdAt": "2026-01-01T00:00:00Z",
+                    "updatedAt": "2026-01-01T00:00:00Z"
+                }
+            }),
+        )
+        .await
+        .unwrap();
+        let out = dispatch_tool(
+            &state,
+            "validate_workflow",
+            json!({"workflow_id": "wf-val"}),
+        )
+        .await
+        .unwrap();
+        assert!(out.contains("missing"), "{out}");
     }
 }

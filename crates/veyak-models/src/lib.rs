@@ -1598,6 +1598,30 @@ pub enum TeardownStatus {
     Skipped,
 }
 
+/// A live progress event emitted while a workflow runs.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", tag = "type", content = "data")]
+#[ts(export, export_to = "models.ts")]
+#[cfg_attr(feature = "frb-codegen", flutter_rust_bridge::frb(non_opaque))]
+pub enum WorkflowRunEvent {
+    RunStarted {
+        run_id: String,
+    },
+    StepStarted {
+        run_id: String,
+        step_id: String,
+        step_name: String,
+    },
+    StepFinished {
+        run_id: String,
+        result: Box<StepRunResult>,
+    },
+    RunFinished {
+        run_id: String,
+        status: WorkflowRunStatus,
+    },
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "models.ts")]
@@ -1639,6 +1663,47 @@ pub struct StepRunResult {
     /// True when this step ran as part of the teardown phase.
     #[serde(default)]
     pub is_teardown: bool,
+    /// Which condition rule matched (its 0-based index), when a condition
+    /// rule drove the branch.
+    #[serde(default)]
+    #[ts(optional)]
+    pub condition_matched: Option<u32>,
+    /// The request as sent (method, final URL, headers, body), truncated
+    /// to 64 KB and secret-masked.
+    #[serde(default)]
+    #[ts(optional)]
+    pub request: Option<RequestSnapshot>,
+    /// The response (status, headers, body), truncated to 64 KB and
+    /// secret-masked.
+    #[serde(default)]
+    #[ts(optional)]
+    pub response: Option<ResponseSnapshot>,
+}
+
+/// A secret-masked snapshot of the request as sent.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "models.ts")]
+pub struct RequestSnapshot {
+    pub method: String,
+    pub url: String,
+    #[serde(default)]
+    pub headers: Vec<KeyValueRow>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub body: Option<String>,
+}
+
+/// A secret-masked snapshot of the response.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "models.ts")]
+pub struct ResponseSnapshot {
+    pub status: u16,
+    #[serde(default)]
+    pub headers: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
+    pub body: String,
 }
 
 pub(crate) fn default_one() -> u32 {
