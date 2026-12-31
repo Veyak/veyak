@@ -27,8 +27,12 @@ pub async fn delete_workflow(workspaceid: String, workflowid: String) -> Result<
         .map_err(|e| e.to_string())
 }
 
-pub async fn run_workflow(workspaceid: String, workflowid: String) -> Result<WorkflowRun, String> {
-    veyak_core::commands::workflows::run_workflow(crate::core(), workspaceid, workflowid)
+pub async fn run_workflow(
+    workspaceid: String,
+    workflowid: String,
+    inputs: std::collections::HashMap<String, String>,
+) -> Result<WorkflowRun, String> {
+    veyak_core::commands::workflows::run_workflow(crate::core(), workspaceid, workflowid, inputs)
         .await
         .map_err(|e| e.to_string())
 }

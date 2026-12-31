@@ -258,6 +258,7 @@ mod tests {
             timeout_secs: 600,
             import_script_vars: true,
             fail_on_script_test_failure: true,
+            inputs: Vec::new(),
             created_at: now_iso(),
             updated_at: now_iso(),
         }

@@ -1285,6 +1285,9 @@ pub struct Workflow {
     /// Fail the step when a pre/post-request script test fails.
     #[serde(default = "default_true")]
     pub fail_on_script_test_failure: bool,
+    /// Run inputs: overridable at run time, defaults may use built-ins.
+    #[serde(default)]
+    pub inputs: Vec<WorkflowInput>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -1332,6 +1335,25 @@ pub struct WorkflowStep {
     /// global settings timeout when unset.
     #[serde(default)]
     pub timeout_ms: Option<u64>,
+    /// Condition branches evaluated in order BEFORE `on_status`; first
+    /// match wins, no match falls through to `on_status`.
+    #[serde(default)]
+    pub conditions: Vec<ConditionRule>,
+    /// Assertions evaluated after extraction; any failure fails the step
+    /// (unless `continue_on_failure`).
+    #[serde(default)]
+    pub expect: Vec<Assertion>,
+    /// Skip the step when this condition is false (recorded as `skipped`).
+    #[serde(default)]
+    #[ts(optional)]
+    pub run_if: Option<Condition>,
+    /// Set workflow variables after a successful step (values may
+    /// interpolate), e.g. `pool_created=true`.
+    #[serde(default)]
+    pub set: Vec<SetVariable>,
+    /// When true, a failed assertion does not fail the step.
+    #[serde(default)]
+    pub continue_on_failure: bool,
 }
 
 /// Maps a response value to a workflow variable.
@@ -1388,6 +1410,127 @@ pub fn is_secret_variable_name(name: &str) -> bool {
 pub struct StatusRule {
     pub status: u16,
     pub action: StepAction,
+    /// Match a whole status class (2, 3, 4, 5 for 2xx/3xx/4xx/5xx).
+    /// Precedence: exact `status` > `status_class` > catch-all (0).
+    #[serde(default)]
+    #[ts(optional)]
+    pub status_class: Option<u8>,
+}
+
+/// Comparison operator for conditions and assertions.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "models.ts")]
+#[cfg_attr(feature = "frb-codegen", flutter_rust_bridge::frb(non_opaque))]
+pub enum ConditionOp {
+    Exists,
+    NotExists,
+    Empty,
+    NotEmpty,
+    Eq,
+    Ne,
+    Gt,
+    Gte,
+    Lt,
+    Lte,
+    Contains,
+    NotContains,
+    /// Regex match.
+    Matches,
+}
+
+/// A condition over a response or the workflow variables.
+///
+/// `path` sources:
+/// - `body.*` — legacy dot-path (`body.data.id`) or JSONPath (`$.pools[?(@.name=='x')].id`)
+/// - `header.*` — a response header (case-insensitive)
+/// - `status` — the HTTP status code
+/// - `var.<name>` — a workflow variable
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "models.ts")]
+pub struct Condition {
+    pub path: String,
+    pub op: ConditionOp,
+    /// Right-hand side for comparison ops; unused by exists/empty ops.
+    #[serde(default)]
+    #[ts(optional)]
+    pub value: Option<String>,
+}
+
+/// A condition branch: when `when` matches, take `action`. Evaluated in
+/// order, first match wins, BEFORE `on_status`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "models.ts")]
+pub struct ConditionRule {
+    pub when: Condition,
+    pub action: StepAction,
+}
+
+/// An assertion evaluated after extraction; a failure fails the step
+/// (unless the step's `continue_on_failure`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "models.ts")]
+pub struct Assertion {
+    pub path: String,
+    pub op: ConditionOp,
+    #[serde(default)]
+    #[ts(optional)]
+    pub value: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub message: Option<String>,
+}
+
+/// The recorded outcome of one assertion within a step.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "models.ts")]
+pub struct AssertionResult {
+    pub path: String,
+    pub passed: bool,
+    #[ts(optional)]
+    pub actual: Option<String>,
+    #[ts(optional)]
+    pub message: Option<String>,
+}
+
+/// Set a workflow variable after a successful step (value may interpolate).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "models.ts")]
+pub struct SetVariable {
+    pub name: String,
+    pub value: String,
+}
+
+/// A workflow run input: overridable at run time, with an optional default
+/// (which may use built-in variables like `{{$shortuuid}}`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "models.ts")]
+pub struct WorkflowInput {
+    pub name: String,
+    #[serde(default)]
+    #[ts(optional)]
+    pub default: Option<String>,
+    #[serde(default)]
+    pub secret: bool,
+    #[serde(default)]
+    pub description: String,
+}
+
+/// Retry backoff strategy.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "models.ts")]
+#[cfg_attr(feature = "frb-codegen", flutter_rust_bridge::frb(non_opaque))]
+pub enum RetryBackoff {
+    Fixed,
+    /// delay * 2^(attempt-1), capped at 30s.
+    Exponential,
 }
 
 /// What to do after a step's response matches a status rule.
@@ -1404,6 +1547,14 @@ pub enum StepAction {
     Stop,
     /// Stop the workflow, marking it failed.
     Fail,
+    /// Re-run the SAME step after a delay, up to `max_attempts` times.
+    Retry {
+        max_attempts: u32,
+        delay_ms: u64,
+        #[serde(default)]
+        #[ts(optional)]
+        backoff: Option<RetryBackoff>,
+    },
 }
 
 /// A recorded workflow execution.
@@ -1428,6 +1579,7 @@ pub enum WorkflowRunStatus {
     Running,
     Success,
     Failed,
+    Cancelled,
 }
 
 /// The recorded outcome of one step within a workflow run.
@@ -1444,10 +1596,24 @@ pub struct StepRunResult {
     /// Variables extracted by this step: (name, value).
     #[serde(default)]
     pub extracted: Vec<ExtractedValue>,
-    /// The branch taken: "continue", "goto:<stepId>", "stop", "fail".
+    /// The branch taken: "continue", "goto:<stepId>", "stop", "fail",
+    /// "retry", "skipped".
     pub action_taken: String,
     #[ts(optional)]
     pub error: Option<String>,
+    /// Which attempt this execution was (1-based; >1 means a Retry fired).
+    #[serde(default = "default_one")]
+    pub attempt: u32,
+    /// True when the step was skipped by `run_if`.
+    #[serde(default)]
+    pub skipped: bool,
+    /// Assertion outcomes for this step.
+    #[serde(default)]
+    pub assertions: Vec<AssertionResult>,
+}
+
+pub(crate) fn default_one() -> u32 {
+    1
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]

@@ -90,6 +90,10 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected AppSettings dco_decode_app_settings(dynamic raw);
 
+@protected Assertion dco_decode_assertion(dynamic raw);
+
+@protected AssertionResult dco_decode_assertion_result(dynamic raw);
+
 @protected AuthConfig dco_decode_auth_config(dynamic raw);
 
 @protected AuthState dco_decode_auth_state(dynamic raw);
@@ -126,6 +130,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected BodyMode dco_decode_box_autoadd_body_mode(dynamic raw);
 
+@protected Condition dco_decode_box_autoadd_condition(dynamic raw);
+
 @protected GraphQlRequest dco_decode_box_autoadd_graph_ql_request(dynamic raw);
 
 @protected GrpcRequest dco_decode_box_autoadd_grpc_request(dynamic raw);
@@ -133,6 +139,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected ImportFormat dco_decode_box_autoadd_import_format(dynamic raw);
 
 @protected RequestItem dco_decode_box_autoadd_request_item(dynamic raw);
+
+@protected RetryBackoff dco_decode_box_autoadd_retry_backoff(dynamic raw);
 
 @protected ScriptLanguage dco_decode_box_autoadd_script_language(dynamic raw);
 
@@ -145,6 +153,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected int dco_decode_box_autoadd_u_32(dynamic raw);
 
 @protected BigInt dco_decode_box_autoadd_u_64(dynamic raw);
+
+@protected int dco_decode_box_autoadd_u_8(dynamic raw);
 
 @protected User dco_decode_box_autoadd_user(dynamic raw);
 
@@ -159,6 +169,12 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected Collection dco_decode_collection(dynamic raw);
 
 @protected CollectionTree dco_decode_collection_tree(dynamic raw);
+
+@protected Condition dco_decode_condition(dynamic raw);
+
+@protected ConditionOp dco_decode_condition_op(dynamic raw);
+
+@protected ConditionRule dco_decode_condition_rule(dynamic raw);
 
 @protected CookieRow dco_decode_cookie_row(dynamic raw);
 
@@ -234,9 +250,15 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected List<AdditionType> dco_decode_list_addition_type(dynamic raw);
 
+@protected List<Assertion> dco_decode_list_assertion(dynamic raw);
+
+@protected List<AssertionResult> dco_decode_list_assertion_result(dynamic raw);
+
 @protected List<Collection> dco_decode_list_collection(dynamic raw);
 
 @protected List<CollectionTree> dco_decode_list_collection_tree(dynamic raw);
+
+@protected List<ConditionRule> dco_decode_list_condition_rule(dynamic raw);
 
 @protected List<CookieRow> dco_decode_list_cookie_row(dynamic raw);
 
@@ -274,6 +296,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected List<ScriptTestResult> dco_decode_list_script_test_result(dynamic raw);
 
+@protected List<SetVariable> dco_decode_list_set_variable(dynamic raw);
+
 @protected List<StatusRule> dco_decode_list_status_rule(dynamic raw);
 
 @protected List<StepExtraction> dco_decode_list_step_extraction(dynamic raw);
@@ -285,6 +309,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected List<UploadedFile> dco_decode_list_uploaded_file(dynamic raw);
 
 @protected List<Workflow> dco_decode_list_workflow(dynamic raw);
+
+@protected List<WorkflowInput> dco_decode_list_workflow_input(dynamic raw);
 
 @protected List<WorkflowNodePos> dco_decode_list_workflow_node_pos(dynamic raw);
 
@@ -316,7 +342,11 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected BodyMode? dco_decode_opt_box_autoadd_body_mode(dynamic raw);
 
+@protected Condition? dco_decode_opt_box_autoadd_condition(dynamic raw);
+
 @protected ImportFormat? dco_decode_opt_box_autoadd_import_format(dynamic raw);
+
+@protected RetryBackoff? dco_decode_opt_box_autoadd_retry_backoff(dynamic raw);
 
 @protected ScriptLanguage? dco_decode_opt_box_autoadd_script_language(dynamic raw);
 
@@ -329,6 +359,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
 
 @protected BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
+
+@protected int? dco_decode_opt_box_autoadd_u_8(dynamic raw);
 
 @protected User? dco_decode_opt_box_autoadd_user(dynamic raw);
 
@@ -354,9 +386,13 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected RequestItem dco_decode_request_item(dynamic raw);
 
+@protected RetryBackoff dco_decode_retry_backoff(dynamic raw);
+
 @protected ScriptLanguage dco_decode_script_language(dynamic raw);
 
 @protected ScriptTestResult dco_decode_script_test_result(dynamic raw);
+
+@protected SetVariable dco_decode_set_variable(dynamic raw);
 
 @protected StatusRule dco_decode_status_rule(dynamic raw);
 
@@ -395,6 +431,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected BigInt dco_decode_usize(dynamic raw);
 
 @protected Workflow dco_decode_workflow(dynamic raw);
+
+@protected WorkflowInput dco_decode_workflow_input(dynamic raw);
 
 @protected WorkflowNodePos dco_decode_workflow_node_pos(dynamic raw);
 
@@ -458,6 +496,10 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected AppSettings sse_decode_app_settings(SseDeserializer deserializer);
 
+@protected Assertion sse_decode_assertion(SseDeserializer deserializer);
+
+@protected AssertionResult sse_decode_assertion_result(SseDeserializer deserializer);
+
 @protected AuthConfig sse_decode_auth_config(SseDeserializer deserializer);
 
 @protected AuthState sse_decode_auth_state(SseDeserializer deserializer);
@@ -494,6 +536,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected BodyMode sse_decode_box_autoadd_body_mode(SseDeserializer deserializer);
 
+@protected Condition sse_decode_box_autoadd_condition(SseDeserializer deserializer);
+
 @protected GraphQlRequest sse_decode_box_autoadd_graph_ql_request(SseDeserializer deserializer);
 
 @protected GrpcRequest sse_decode_box_autoadd_grpc_request(SseDeserializer deserializer);
@@ -501,6 +545,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected ImportFormat sse_decode_box_autoadd_import_format(SseDeserializer deserializer);
 
 @protected RequestItem sse_decode_box_autoadd_request_item(SseDeserializer deserializer);
+
+@protected RetryBackoff sse_decode_box_autoadd_retry_backoff(SseDeserializer deserializer);
 
 @protected ScriptLanguage sse_decode_box_autoadd_script_language(SseDeserializer deserializer);
 
@@ -513,6 +559,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
 
 @protected BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
+
+@protected int sse_decode_box_autoadd_u_8(SseDeserializer deserializer);
 
 @protected User sse_decode_box_autoadd_user(SseDeserializer deserializer);
 
@@ -527,6 +575,12 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected Collection sse_decode_collection(SseDeserializer deserializer);
 
 @protected CollectionTree sse_decode_collection_tree(SseDeserializer deserializer);
+
+@protected Condition sse_decode_condition(SseDeserializer deserializer);
+
+@protected ConditionOp sse_decode_condition_op(SseDeserializer deserializer);
+
+@protected ConditionRule sse_decode_condition_rule(SseDeserializer deserializer);
 
 @protected CookieRow sse_decode_cookie_row(SseDeserializer deserializer);
 
@@ -602,9 +656,15 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected List<AdditionType> sse_decode_list_addition_type(SseDeserializer deserializer);
 
+@protected List<Assertion> sse_decode_list_assertion(SseDeserializer deserializer);
+
+@protected List<AssertionResult> sse_decode_list_assertion_result(SseDeserializer deserializer);
+
 @protected List<Collection> sse_decode_list_collection(SseDeserializer deserializer);
 
 @protected List<CollectionTree> sse_decode_list_collection_tree(SseDeserializer deserializer);
+
+@protected List<ConditionRule> sse_decode_list_condition_rule(SseDeserializer deserializer);
 
 @protected List<CookieRow> sse_decode_list_cookie_row(SseDeserializer deserializer);
 
@@ -642,6 +702,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected List<ScriptTestResult> sse_decode_list_script_test_result(SseDeserializer deserializer);
 
+@protected List<SetVariable> sse_decode_list_set_variable(SseDeserializer deserializer);
+
 @protected List<StatusRule> sse_decode_list_status_rule(SseDeserializer deserializer);
 
 @protected List<StepExtraction> sse_decode_list_step_extraction(SseDeserializer deserializer);
@@ -653,6 +715,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected List<UploadedFile> sse_decode_list_uploaded_file(SseDeserializer deserializer);
 
 @protected List<Workflow> sse_decode_list_workflow(SseDeserializer deserializer);
+
+@protected List<WorkflowInput> sse_decode_list_workflow_input(SseDeserializer deserializer);
 
 @protected List<WorkflowNodePos> sse_decode_list_workflow_node_pos(SseDeserializer deserializer);
 
@@ -684,7 +748,11 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected BodyMode? sse_decode_opt_box_autoadd_body_mode(SseDeserializer deserializer);
 
+@protected Condition? sse_decode_opt_box_autoadd_condition(SseDeserializer deserializer);
+
 @protected ImportFormat? sse_decode_opt_box_autoadd_import_format(SseDeserializer deserializer);
+
+@protected RetryBackoff? sse_decode_opt_box_autoadd_retry_backoff(SseDeserializer deserializer);
 
 @protected ScriptLanguage? sse_decode_opt_box_autoadd_script_language(SseDeserializer deserializer);
 
@@ -697,6 +765,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
 
 @protected BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
+
+@protected int? sse_decode_opt_box_autoadd_u_8(SseDeserializer deserializer);
 
 @protected User? sse_decode_opt_box_autoadd_user(SseDeserializer deserializer);
 
@@ -722,9 +792,13 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected RequestItem sse_decode_request_item(SseDeserializer deserializer);
 
+@protected RetryBackoff sse_decode_retry_backoff(SseDeserializer deserializer);
+
 @protected ScriptLanguage sse_decode_script_language(SseDeserializer deserializer);
 
 @protected ScriptTestResult sse_decode_script_test_result(SseDeserializer deserializer);
+
+@protected SetVariable sse_decode_set_variable(SseDeserializer deserializer);
 
 @protected StatusRule sse_decode_status_rule(SseDeserializer deserializer);
 
@@ -763,6 +837,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected BigInt sse_decode_usize(SseDeserializer deserializer);
 
 @protected Workflow sse_decode_workflow(SseDeserializer deserializer);
+
+@protected WorkflowInput sse_decode_workflow_input(SseDeserializer deserializer);
 
 @protected WorkflowNodePos sse_decode_workflow_node_pos(SseDeserializer deserializer);
 
@@ -826,6 +902,10 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected void sse_encode_app_settings(AppSettings self, SseSerializer serializer);
 
+@protected void sse_encode_assertion(Assertion self, SseSerializer serializer);
+
+@protected void sse_encode_assertion_result(AssertionResult self, SseSerializer serializer);
+
 @protected void sse_encode_auth_config(AuthConfig self, SseSerializer serializer);
 
 @protected void sse_encode_auth_state(AuthState self, SseSerializer serializer);
@@ -862,6 +942,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected void sse_encode_box_autoadd_body_mode(BodyMode self, SseSerializer serializer);
 
+@protected void sse_encode_box_autoadd_condition(Condition self, SseSerializer serializer);
+
 @protected void sse_encode_box_autoadd_graph_ql_request(GraphQlRequest self, SseSerializer serializer);
 
 @protected void sse_encode_box_autoadd_grpc_request(GrpcRequest self, SseSerializer serializer);
@@ -869,6 +951,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected void sse_encode_box_autoadd_import_format(ImportFormat self, SseSerializer serializer);
 
 @protected void sse_encode_box_autoadd_request_item(RequestItem self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_retry_backoff(RetryBackoff self, SseSerializer serializer);
 
 @protected void sse_encode_box_autoadd_script_language(ScriptLanguage self, SseSerializer serializer);
 
@@ -881,6 +965,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
 @protected void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_u_8(int self, SseSerializer serializer);
 
 @protected void sse_encode_box_autoadd_user(User self, SseSerializer serializer);
 
@@ -895,6 +981,12 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected void sse_encode_collection(Collection self, SseSerializer serializer);
 
 @protected void sse_encode_collection_tree(CollectionTree self, SseSerializer serializer);
+
+@protected void sse_encode_condition(Condition self, SseSerializer serializer);
+
+@protected void sse_encode_condition_op(ConditionOp self, SseSerializer serializer);
+
+@protected void sse_encode_condition_rule(ConditionRule self, SseSerializer serializer);
 
 @protected void sse_encode_cookie_row(CookieRow self, SseSerializer serializer);
 
@@ -970,9 +1062,15 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected void sse_encode_list_addition_type(List<AdditionType> self, SseSerializer serializer);
 
+@protected void sse_encode_list_assertion(List<Assertion> self, SseSerializer serializer);
+
+@protected void sse_encode_list_assertion_result(List<AssertionResult> self, SseSerializer serializer);
+
 @protected void sse_encode_list_collection(List<Collection> self, SseSerializer serializer);
 
 @protected void sse_encode_list_collection_tree(List<CollectionTree> self, SseSerializer serializer);
+
+@protected void sse_encode_list_condition_rule(List<ConditionRule> self, SseSerializer serializer);
 
 @protected void sse_encode_list_cookie_row(List<CookieRow> self, SseSerializer serializer);
 
@@ -1010,6 +1108,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected void sse_encode_list_script_test_result(List<ScriptTestResult> self, SseSerializer serializer);
 
+@protected void sse_encode_list_set_variable(List<SetVariable> self, SseSerializer serializer);
+
 @protected void sse_encode_list_status_rule(List<StatusRule> self, SseSerializer serializer);
 
 @protected void sse_encode_list_step_extraction(List<StepExtraction> self, SseSerializer serializer);
@@ -1021,6 +1121,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected void sse_encode_list_uploaded_file(List<UploadedFile> self, SseSerializer serializer);
 
 @protected void sse_encode_list_workflow(List<Workflow> self, SseSerializer serializer);
+
+@protected void sse_encode_list_workflow_input(List<WorkflowInput> self, SseSerializer serializer);
 
 @protected void sse_encode_list_workflow_node_pos(List<WorkflowNodePos> self, SseSerializer serializer);
 
@@ -1052,7 +1154,11 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected void sse_encode_opt_box_autoadd_body_mode(BodyMode? self, SseSerializer serializer);
 
+@protected void sse_encode_opt_box_autoadd_condition(Condition? self, SseSerializer serializer);
+
 @protected void sse_encode_opt_box_autoadd_import_format(ImportFormat? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_box_autoadd_retry_backoff(RetryBackoff? self, SseSerializer serializer);
 
 @protected void sse_encode_opt_box_autoadd_script_language(ScriptLanguage? self, SseSerializer serializer);
 
@@ -1065,6 +1171,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
 
 @protected void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_box_autoadd_u_8(int? self, SseSerializer serializer);
 
 @protected void sse_encode_opt_box_autoadd_user(User? self, SseSerializer serializer);
 
@@ -1090,9 +1198,13 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected void sse_encode_request_item(RequestItem self, SseSerializer serializer);
 
+@protected void sse_encode_retry_backoff(RetryBackoff self, SseSerializer serializer);
+
 @protected void sse_encode_script_language(ScriptLanguage self, SseSerializer serializer);
 
 @protected void sse_encode_script_test_result(ScriptTestResult self, SseSerializer serializer);
+
+@protected void sse_encode_set_variable(SetVariable self, SseSerializer serializer);
 
 @protected void sse_encode_status_rule(StatusRule self, SseSerializer serializer);
 
@@ -1131,6 +1243,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected void sse_encode_usize(BigInt self, SseSerializer serializer);
 
 @protected void sse_encode_workflow(Workflow self, SseSerializer serializer);
+
+@protected void sse_encode_workflow_input(WorkflowInput self, SseSerializer serializer);
 
 @protected void sse_encode_workflow_node_pos(WorkflowNodePos self, SseSerializer serializer);
 

@@ -214,6 +214,10 @@ class _WorkflowEditorState extends State<WorkflowEditor> {
         requestId: requestId(chosen),
         extract: const [],
         onStatus: const [],
+        conditions: const [],
+        expect: const [],
+        set_: const [],
+        continueOnFailure: false,
       ));
     await store.save(_copyWorkflow(workflow, steps: steps));
     if (mounted) setState(() => _selectedStepId = newId);
@@ -233,6 +237,7 @@ Workflow _copyWorkflow(Workflow w,
     timeoutSecs: w.timeoutSecs,
     importScriptVars: w.importScriptVars,
     failOnScriptTestFailure: w.failOnScriptTestFailure,
+    inputs: w.inputs,
     createdAt: w.createdAt,
     updatedAt: w.updatedAt,
   );
@@ -325,6 +330,7 @@ _GraphLayout _computeLayout(Workflow wf) {
           if (i + 1 < steps.length) bump(steps[i + 1].id);
         case StepAction_Stop():
         case StepAction_Fail():
+        case StepAction_Retry():
           break;
       }
     }
@@ -435,6 +441,8 @@ _GraphLayout _computeLayout(Workflow wf) {
           addEdge(s.id, _successId, label, _EdgeKind.stop, false);
         case StepAction_Fail():
           addEdge(s.id, _failureId, label, _EdgeKind.fail, false);
+        case StepAction_Retry():
+          addEdge(s.id, s.id, label, _EdgeKind.goto, true);
       }
     }
   }
@@ -1158,6 +1166,10 @@ class _StepDetails extends StatelessWidget {
                             requestId: s.requestId,
                             extract: s.extract,
                             onStatus: s.onStatus,
+        conditions: const [],
+        expect: const [],
+        set_: const [],
+        continueOnFailure: false,
                           )
                         : s,
                 ];
@@ -1216,6 +1228,10 @@ class _ExtractionEditor extends StatelessWidget {
                   requestId: s.requestId,
                   extract: extract,
                   onStatus: s.onStatus,
+        conditions: const [],
+        expect: const [],
+        set_: const [],
+        continueOnFailure: false,
                 )
               : s,
       ];
@@ -1315,6 +1331,10 @@ class _StatusRuleEditor extends StatelessWidget {
                   requestId: s.requestId,
                   extract: s.extract,
                   onStatus: rules,
+        conditions: const [],
+        expect: const [],
+        set_: const [],
+        continueOnFailure: false,
                 )
               : s,
       ];
@@ -1326,6 +1346,7 @@ class _StatusRuleEditor extends StatelessWidget {
           StepAction_Stop() => 'stop (success)',
           StepAction_Fail() => 'fail',
           StepAction_Goto(stepId: final id) => 'goto: ${_stepName(id)}',
+          StepAction_Retry(:final maxAttempts) => 'retry ×$maxAttempts',
         };
 
     return Column(
