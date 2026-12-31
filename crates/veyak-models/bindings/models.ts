@@ -392,7 +392,16 @@ skipped: boolean,
 /**
  * Assertion outcomes for this step.
  */
-assertions: Array<AssertionResult>, };
+assertions: Array<AssertionResult>, 
+/**
+ * True when this step ran as part of the teardown phase.
+ */
+isTeardown: boolean, };
+
+/**
+ * Outcome of a workflow's teardown phase.
+ */
+export type TeardownStatus = "success" | "partial" | "failed" | "skipped";
 
 export type Theme = { $schema: string, id: string, name: string, version: string, description: string, author: string, repository: string, license: string, tags: Array<string>, variant: ThemeVariant, isBuiltin: boolean, tokens: ThemeTokens, };
 
@@ -455,7 +464,13 @@ failOnScriptTestFailure: boolean,
 /**
  * Run inputs: overridable at run time, defaults may use built-ins.
  */
-inputs: Array<WorkflowInput>, createdAt: string, updatedAt: string, };
+inputs: Array<WorkflowInput>, 
+/**
+ * Teardown steps run after the main flow ALWAYS (success, failure,
+ * cancel or timeout), in order, best-effort. They can use `run_if`
+ * and all variables gathered so far.
+ */
+teardown: Array<WorkflowStep>, createdAt: string, updatedAt: string, };
 
 /**
  * A workflow run input: overridable at run time, with an optional default
@@ -471,7 +486,12 @@ export type WorkflowNodePos = { stepId: string, x: number, y: number, };
 /**
  * A recorded workflow execution.
  */
-export type WorkflowRun = { id: string, workflowId: string, status: WorkflowRunStatus, steps: Array<StepRunResult>, startedAt: string, finishedAt?: string, };
+export type WorkflowRun = { id: string, workflowId: string, status: WorkflowRunStatus, steps: Array<StepRunResult>, startedAt: string, finishedAt?: string, 
+/**
+ * Outcome of the teardown phase (the run `status` stays the main
+ * flow's result).
+ */
+teardownStatus?: TeardownStatus, };
 
 export type WorkflowRunStatus = "running" | "success" | "failed" | "cancelled";
 

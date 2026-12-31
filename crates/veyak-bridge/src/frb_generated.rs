@@ -7139,6 +7139,7 @@ const _: fn() = || {
         let _: u32 = StepRunResult.attempt;
         let _: bool = StepRunResult.skipped;
         let _: Vec<veyak_models::AssertionResult> = StepRunResult.assertions;
+        let _: bool = StepRunResult.is_teardown;
     }
     {
         let Theme = None::<veyak_models::Theme>.unwrap();
@@ -7232,6 +7233,7 @@ const _: fn() = || {
         let _: bool = Workflow.import_script_vars;
         let _: bool = Workflow.fail_on_script_test_failure;
         let _: Vec<veyak_models::WorkflowInput> = Workflow.inputs;
+        let _: Vec<veyak_models::WorkflowStep> = Workflow.teardown;
         let _: String = Workflow.created_at;
         let _: String = Workflow.updated_at;
     }
@@ -7256,6 +7258,7 @@ const _: fn() = || {
         let _: Vec<veyak_models::StepRunResult> = WorkflowRun.steps;
         let _: String = WorkflowRun.started_at;
         let _: Option<String> = WorkflowRun.finished_at;
+        let _: Option<veyak_models::TeardownStatus> = WorkflowRun.teardown_status;
     }
     {
         let WorkflowStep = None::<veyak_models::WorkflowStep>.unwrap();
@@ -9001,6 +9004,17 @@ impl SseDecode for Option<veyak_models::ScriptLanguage> {
     }
 }
 
+impl SseDecode for Option<veyak_models::TeardownStatus> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<veyak_models::TeardownStatus>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<veyak_models::Theme> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -9358,6 +9372,7 @@ impl SseDecode for veyak_models::StepRunResult {
         let mut var_attempt = <u32>::sse_decode(deserializer);
         let mut var_skipped = <bool>::sse_decode(deserializer);
         let mut var_assertions = <Vec<veyak_models::AssertionResult>>::sse_decode(deserializer);
+        let mut var_isTeardown = <bool>::sse_decode(deserializer);
         return veyak_models::StepRunResult {
             step_id: var_stepId,
             step_name: var_stepName,
@@ -9369,6 +9384,21 @@ impl SseDecode for veyak_models::StepRunResult {
             attempt: var_attempt,
             skipped: var_skipped,
             assertions: var_assertions,
+            is_teardown: var_isTeardown,
+        };
+    }
+}
+
+impl SseDecode for veyak_models::TeardownStatus {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => veyak_models::TeardownStatus::Success,
+            1 => veyak_models::TeardownStatus::Partial,
+            2 => veyak_models::TeardownStatus::Failed,
+            3 => veyak_models::TeardownStatus::Skipped,
+            _ => unreachable!("Invalid variant for TeardownStatus: {}", inner),
         };
     }
 }
@@ -9621,6 +9651,7 @@ impl SseDecode for veyak_models::Workflow {
         let mut var_importScriptVars = <bool>::sse_decode(deserializer);
         let mut var_failOnScriptTestFailure = <bool>::sse_decode(deserializer);
         let mut var_inputs = <Vec<veyak_models::WorkflowInput>>::sse_decode(deserializer);
+        let mut var_teardown = <Vec<veyak_models::WorkflowStep>>::sse_decode(deserializer);
         let mut var_createdAt = <String>::sse_decode(deserializer);
         let mut var_updatedAt = <String>::sse_decode(deserializer);
         return veyak_models::Workflow {
@@ -9635,6 +9666,7 @@ impl SseDecode for veyak_models::Workflow {
             import_script_vars: var_importScriptVars,
             fail_on_script_test_failure: var_failOnScriptTestFailure,
             inputs: var_inputs,
+            teardown: var_teardown,
             created_at: var_createdAt,
             updated_at: var_updatedAt,
         };
@@ -9680,6 +9712,8 @@ impl SseDecode for veyak_models::WorkflowRun {
         let mut var_steps = <Vec<veyak_models::StepRunResult>>::sse_decode(deserializer);
         let mut var_startedAt = <String>::sse_decode(deserializer);
         let mut var_finishedAt = <Option<String>>::sse_decode(deserializer);
+        let mut var_teardownStatus =
+            <Option<veyak_models::TeardownStatus>>::sse_decode(deserializer);
         return veyak_models::WorkflowRun {
             id: var_id,
             workflow_id: var_workflowId,
@@ -9687,6 +9721,7 @@ impl SseDecode for veyak_models::WorkflowRun {
             steps: var_steps,
             started_at: var_startedAt,
             finished_at: var_finishedAt,
+            teardown_status: var_teardownStatus,
         };
     }
 }
@@ -11829,6 +11864,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::StepRunResult> {
             self.0.attempt.into_into_dart().into_dart(),
             self.0.skipped.into_into_dart().into_dart(),
             self.0.assertions.into_into_dart().into_dart(),
+            self.0.is_teardown.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -11841,6 +11877,29 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<veyak_models::StepRunResult>>
     for veyak_models::StepRunResult
 {
     fn into_into_dart(self) -> FrbWrapper<veyak_models::StepRunResult> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::TeardownStatus> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            veyak_models::TeardownStatus::Success => 0.into_dart(),
+            veyak_models::TeardownStatus::Partial => 1.into_dart(),
+            veyak_models::TeardownStatus::Failed => 2.into_dart(),
+            veyak_models::TeardownStatus::Skipped => 3.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<veyak_models::TeardownStatus>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<veyak_models::TeardownStatus>>
+    for veyak_models::TeardownStatus
+{
+    fn into_into_dart(self) -> FrbWrapper<veyak_models::TeardownStatus> {
         self.into()
     }
 }
@@ -12075,6 +12134,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::Workflow> {
                 .into_into_dart()
                 .into_dart(),
             self.0.inputs.into_into_dart().into_dart(),
+            self.0.teardown.into_into_dart().into_dart(),
             self.0.created_at.into_into_dart().into_dart(),
             self.0.updated_at.into_into_dart().into_dart(),
         ]
@@ -12147,6 +12207,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::WorkflowRun> {
             self.0.steps.into_into_dart().into_dart(),
             self.0.started_at.into_into_dart().into_dart(),
             self.0.finished_at.into_into_dart().into_dart(),
+            self.0.teardown_status.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -13606,6 +13667,16 @@ impl SseEncode for Option<veyak_models::ScriptLanguage> {
     }
 }
 
+impl SseEncode for Option<veyak_models::TeardownStatus> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <veyak_models::TeardownStatus>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<veyak_models::Theme> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -13916,6 +13987,25 @@ impl SseEncode for veyak_models::StepRunResult {
         <u32>::sse_encode(self.attempt, serializer);
         <bool>::sse_encode(self.skipped, serializer);
         <Vec<veyak_models::AssertionResult>>::sse_encode(self.assertions, serializer);
+        <bool>::sse_encode(self.is_teardown, serializer);
+    }
+}
+
+impl SseEncode for veyak_models::TeardownStatus {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                veyak_models::TeardownStatus::Success => 0,
+                veyak_models::TeardownStatus::Partial => 1,
+                veyak_models::TeardownStatus::Failed => 2,
+                veyak_models::TeardownStatus::Skipped => 3,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 
@@ -14097,6 +14187,7 @@ impl SseEncode for veyak_models::Workflow {
         <bool>::sse_encode(self.import_script_vars, serializer);
         <bool>::sse_encode(self.fail_on_script_test_failure, serializer);
         <Vec<veyak_models::WorkflowInput>>::sse_encode(self.inputs, serializer);
+        <Vec<veyak_models::WorkflowStep>>::sse_encode(self.teardown, serializer);
         <String>::sse_encode(self.created_at, serializer);
         <String>::sse_encode(self.updated_at, serializer);
     }
@@ -14130,6 +14221,7 @@ impl SseEncode for veyak_models::WorkflowRun {
         <Vec<veyak_models::StepRunResult>>::sse_encode(self.steps, serializer);
         <String>::sse_encode(self.started_at, serializer);
         <Option<String>>::sse_encode(self.finished_at, serializer);
+        <Option<veyak_models::TeardownStatus>>::sse_encode(self.teardown_status, serializer);
     }
 }
 

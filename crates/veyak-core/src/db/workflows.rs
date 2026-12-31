@@ -259,6 +259,7 @@ mod tests {
             import_script_vars: true,
             fail_on_script_test_failure: true,
             inputs: Vec::new(),
+            teardown: Vec::new(),
             created_at: now_iso(),
             updated_at: now_iso(),
         }
@@ -272,6 +273,7 @@ mod tests {
             steps: Vec::new(),
             started_at: started_at.into(),
             finished_at: None,
+            teardown_status: None,
         }
     }
 

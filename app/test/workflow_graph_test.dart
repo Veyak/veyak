@@ -120,6 +120,7 @@ void main() {
       importScriptVars: true,
       failOnScriptTestFailure: true,
       inputs: const [],
+      teardown: const [],
       createdAt: '2026-12-24T00:00:00Z',
       updatedAt: '2026-12-24T00:00:00Z',
     );
@@ -142,6 +143,7 @@ void main() {
             attempt: 1,
             skipped: false,
             assertions: const [],
+            isTeardown: false,
         ),
           StepRunResult(
             stepId: 's2',
@@ -153,6 +155,7 @@ void main() {
             attempt: 1,
             skipped: false,
             assertions: const [],
+            isTeardown: false,
         ),
         ],
         startedAt: '2026-12-24T00:00:00Z',
@@ -238,6 +241,7 @@ void main() {
       importScriptVars: true,
       failOnScriptTestFailure: true,
       inputs: const [],
+      teardown: const [],
       createdAt: '2026-12-24T00:00:00Z',
       updatedAt: '2026-12-24T00:00:00Z',
     );

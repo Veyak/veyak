@@ -1288,6 +1288,11 @@ pub struct Workflow {
     /// Run inputs: overridable at run time, defaults may use built-ins.
     #[serde(default)]
     pub inputs: Vec<WorkflowInput>,
+    /// Teardown steps run after the main flow ALWAYS (success, failure,
+    /// cancel or timeout), in order, best-effort. They can use `run_if`
+    /// and all variables gathered so far.
+    #[serde(default)]
+    pub teardown: Vec<WorkflowStep>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -1570,6 +1575,27 @@ pub struct WorkflowRun {
     pub started_at: String,
     #[ts(optional)]
     pub finished_at: Option<String>,
+    /// Outcome of the teardown phase (the run `status` stays the main
+    /// flow's result).
+    #[serde(default)]
+    #[ts(optional)]
+    pub teardown_status: Option<TeardownStatus>,
+}
+
+/// Outcome of a workflow's teardown phase.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "models.ts")]
+#[cfg_attr(feature = "frb-codegen", flutter_rust_bridge::frb(non_opaque))]
+pub enum TeardownStatus {
+    /// All teardown steps succeeded.
+    Success,
+    /// Some teardown steps failed.
+    Partial,
+    /// Every teardown step failed.
+    Failed,
+    /// No teardown steps, or all were skipped by `run_if`.
+    Skipped,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -1610,6 +1636,9 @@ pub struct StepRunResult {
     /// Assertion outcomes for this step.
     #[serde(default)]
     pub assertions: Vec<AssertionResult>,
+    /// True when this step ran as part of the teardown phase.
+    #[serde(default)]
+    pub is_teardown: bool,
 }
 
 pub(crate) fn default_one() -> u32 {

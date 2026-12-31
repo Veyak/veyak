@@ -238,6 +238,7 @@ Workflow _copyWorkflow(Workflow w,
     importScriptVars: w.importScriptVars,
     failOnScriptTestFailure: w.failOnScriptTestFailure,
     inputs: w.inputs,
+    teardown: w.teardown,
     createdAt: w.createdAt,
     updatedAt: w.updatedAt,
   );

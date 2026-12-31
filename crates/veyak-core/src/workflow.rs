@@ -412,6 +412,219 @@ fn unresolved_placeholder(
         })
 }
 
+/// The outcome of executing one step.
+enum StepOutcome {
+    /// The step executed; the response is available for branch resolution.
+    Executed(veyak_models::ApiResponse),
+    /// The step failed (request load, strict variables, script tests,
+    /// extraction, assertions, or a network error).
+    Failed,
+    /// The run was cancelled mid-step.
+    Cancelled,
+}
+
+/// Execute one step: load its request, enforce strict variables, send it
+/// (cancellable), then merge script updates, extract variables, evaluate
+/// assertions, and apply `set`. Shared by the main flow and the teardown
+/// phase.
+async fn execute_step(
+    state: &CoreState,
+    workflow: &Workflow,
+    step: &veyak_models::WorkflowStep,
+    vars: &mut HashMap<String, String>,
+    attempt: u32,
+    is_teardown: bool,
+    cancel: Option<&tokio_util::sync::CancellationToken>,
+) -> (StepRunResult, StepOutcome) {
+    let mut result = StepRunResult {
+        step_id: step.id.clone(),
+        step_name: step.name.clone(),
+        status: None,
+        time_ms: 0,
+        extracted: Vec::new(),
+        action_taken: "continue".to_string(),
+        error: None,
+        attempt,
+        skipped: false,
+        assertions: Vec::new(),
+        is_teardown,
+    };
+
+    // Load the request for this step.
+    let request = match db::collections::get_request(&state.data_dir, &step.request_id) {
+        Ok(RequestItem::Http(req)) => req,
+        Ok(_) => {
+            result.error = Some("Only HTTP requests can run in a workflow".into());
+            result.action_taken = "fail".into();
+            return (result, StepOutcome::Failed);
+        }
+        Err(e) => {
+            result.error = Some(format!("Request not found: {e}"));
+            result.action_taken = "fail".into();
+            return (result, StepOutcome::Failed);
+        }
+    };
+
+    // Strict variables: the effective map is the active environment plus
+    // the accumulated workflow variables (which override it). Any enabled
+    // field still referencing an unknown name fails the step unsent.
+    if workflow.strict_variables {
+        match http::effective_env_vars(state, &request) {
+            Ok(mut effective) => {
+                effective.extend(vars.clone());
+                if let Some(name) = unresolved_placeholder(&request, &effective) {
+                    result.error = Some(format!("Unresolved variable {{{{{name}}}}}"));
+                    result.action_taken = "fail".into();
+                    return (result, StepOutcome::Failed);
+                }
+            }
+            Err(e) => {
+                result.error = Some(e.to_string());
+                result.action_taken = "fail".into();
+                return (result, StepOutcome::Failed);
+            }
+        }
+    }
+
+    // Workflow variables flow into scripts and interpolation via
+    // overrides; the environment fills any remaining placeholders.
+    let overrides = http::RequestOverrides {
+        extra_vars: vars.clone(),
+        timeout_ms: step.timeout_ms,
+    };
+    let started = std::time::Instant::now();
+    let send = http::send_request_with(state, request, overrides);
+    let send = match cancel {
+        Some(token) => {
+            tokio::select! {
+                res = send => res,
+                _ = token.cancelled() => {
+                    result.time_ms = started.elapsed().as_millis() as i64;
+                    result.error = Some("Cancelled".to_string());
+                    result.action_taken = "fail".into();
+                    return (result, StepOutcome::Cancelled);
+                }
+            }
+        }
+        None => send.await,
+    };
+
+    let response = match send {
+        Ok(r) => r,
+        Err(e) => {
+            result.time_ms = started.elapsed().as_millis() as i64;
+            result.error = Some(e.to_string());
+            result.action_taken = "fail".into();
+            return (result, StepOutcome::Failed);
+        }
+    };
+    result.status = Some(response.status);
+    result.time_ms = started.elapsed().as_millis() as i64;
+
+    // Script test failures fail the step.
+    if workflow.fail_on_script_test_failure {
+        let failed: Vec<String> = response
+            .test_results
+            .as_deref()
+            .unwrap_or(&[])
+            .iter()
+            .filter(|t| !t.passed)
+            .map(|t| t.name.clone())
+            .collect();
+        if !failed.is_empty() {
+            result.error = Some(format!("Script test(s) failed: {}", failed.join(", ")));
+            result.action_taken = "fail".into();
+            return (result, StepOutcome::Failed);
+        }
+    }
+
+    // Script env_updates merge back into workflow variables.
+    if workflow.import_script_vars {
+        if let Some(updates) = &response.env_updates {
+            for (k, v) in updates {
+                vars.insert(k.clone(), v.clone());
+            }
+        }
+    }
+
+    // Extract variables for later steps.
+    for extraction in &step.extract {
+        match extract_value(&response, &extraction.from) {
+            Some(value) => {
+                vars.insert(extraction.to.clone(), value.clone());
+                result.extracted.push(ExtractedValue {
+                    name: extraction.to.clone(),
+                    value,
+                    secret: extraction.secret || is_secret_variable_name(&extraction.to),
+                });
+            }
+            None => {
+                if let Some(default) = &extraction.default {
+                    vars.insert(extraction.to.clone(), default.clone());
+                } else if extraction.required {
+                    result.error = Some(format!(
+                        "Extraction '{}' not found in response",
+                        extraction.from
+                    ));
+                    result.action_taken = "fail".into();
+                    return (result, StepOutcome::Failed);
+                }
+            }
+        }
+    }
+
+    // Assertions run after extraction.
+    if !step.expect.is_empty() {
+        result.assertions = step
+            .expect
+            .iter()
+            .map(|a| eval_assertion(a, Some(&response), vars))
+            .collect();
+        let failed: Vec<&AssertionResult> =
+            result.assertions.iter().filter(|a| !a.passed).collect();
+        if !failed.is_empty() && !step.continue_on_failure {
+            result.error = Some(format!(
+                "Assertion(s) failed: {}",
+                failed
+                    .iter()
+                    .map(|a| a.message.clone().unwrap_or_else(|| a.path.clone()))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+            result.action_taken = "fail".into();
+            return (result, StepOutcome::Failed);
+        }
+    }
+
+    // set: workflow variables after a successful step.
+    for set in &step.set {
+        vars.insert(
+            set.name.clone(),
+            db::environments::interpolate(&set.value, vars),
+        );
+    }
+
+    (result, StepOutcome::Executed(response))
+}
+
+/// Run the teardown phase: every teardown step, in order, best-effort.
+/// A failing step is recorded and execution continues with the rest.
+fn teardown_status(steps: &[StepRunResult]) -> veyak_models::TeardownStatus {
+    use veyak_models::TeardownStatus;
+    let ran: Vec<&StepRunResult> = steps.iter().filter(|s| !s.skipped).collect();
+    if ran.is_empty() {
+        return TeardownStatus::Skipped;
+    }
+    let failed = ran.iter().filter(|s| s.error.is_some()).count();
+    if failed == 0 {
+        TeardownStatus::Success
+    } else if failed == ran.len() {
+        TeardownStatus::Failed
+    } else {
+        TeardownStatus::Partial
+    }
+}
+
 /// Execute a workflow end-to-end and persist the run record.
 ///
 /// `inputs` override the workflow's declared input defaults; `cancel` (when
@@ -431,6 +644,7 @@ pub async fn run_workflow(
         steps: Vec::new(),
         started_at: now_iso(),
         finished_at: None,
+        teardown_status: None,
     };
 
     // Variable map: built-ins < environment < input defaults < input
@@ -485,6 +699,7 @@ pub async fn run_workflow(
                     attempt: 1,
                     skipped: true,
                     assertions: Vec::new(),
+                    is_teardown: false,
                 });
                 idx += 1;
                 continue;
@@ -510,185 +725,37 @@ pub async fn run_workflow(
                 attempt: 1,
                 skipped: false,
                 assertions: Vec::new(),
+                is_teardown: false,
             });
             run.status = WorkflowRunStatus::Failed;
             break;
         }
 
         let attempt = *attempts.get(&step.id).unwrap_or(&0) + 1;
-        let mut result = StepRunResult {
-            step_id: step.id.clone(),
-            step_name: step.name.clone(),
-            status: None,
-            time_ms: 0,
-            extracted: Vec::new(),
-            action_taken: "continue".to_string(),
-            error: None,
+        let (result, outcome) = execute_step(
+            state,
+            &workflow,
+            step,
+            &mut vars,
             attempt,
-            skipped: false,
-            assertions: Vec::new(),
-        };
-
-        // Load the request for this step.
-        let request = match db::collections::get_request(&state.data_dir, &step.request_id) {
-            Ok(RequestItem::Http(req)) => req,
-            Ok(_) => {
-                result.error = Some("Only HTTP requests can run in a workflow".into());
-                result.action_taken = "fail".into();
+            false,
+            cancel.as_ref(),
+        )
+        .await;
+        match outcome {
+            StepOutcome::Failed => {
                 run.steps.push(result);
                 run.status = WorkflowRunStatus::Failed;
                 break;
             }
-            Err(e) => {
-                result.error = Some(format!("Request not found: {e}"));
-                result.action_taken = "fail".into();
+            StepOutcome::Cancelled => {
                 run.steps.push(result);
-                run.status = WorkflowRunStatus::Failed;
+                run.status = WorkflowRunStatus::Cancelled;
                 break;
             }
-        };
-
-        // Strict variables: the effective map is the active environment plus
-        // the accumulated workflow variables (which override it). Any enabled
-        // field still referencing an unknown name fails the step unsent.
-        if workflow.strict_variables {
-            let mut effective = http::effective_env_vars(state, &request)?;
-            effective.extend(vars.clone());
-            if let Some(name) = unresolved_placeholder(&request, &effective) {
-                result.error = Some(format!("Unresolved variable {{{{{name}}}}}"));
-                result.action_taken = "fail".into();
-                run.steps.push(result);
-                run.status = WorkflowRunStatus::Failed;
-                break;
-            }
-        }
-
-        // Workflow variables flow into scripts and interpolation via
-        // overrides; the environment fills any remaining placeholders.
-        let overrides = http::RequestOverrides {
-            extra_vars: vars.clone(),
-            timeout_ms: step.timeout_ms,
-        };
-        let started = std::time::Instant::now();
-        let send = http::send_request_with(state, request, overrides);
-        let send = match &cancel {
-            Some(token) => {
-                tokio::select! {
-                    res = send => res,
-                    _ = token.cancelled() => {
-                        result.time_ms = started.elapsed().as_millis() as i64;
-                        result.error = Some("Cancelled".to_string());
-                        result.action_taken = "fail".into();
-                        run.steps.push(result);
-                        run.status = WorkflowRunStatus::Cancelled;
-                        break;
-                    }
-                }
-            }
-            None => send.await,
-        };
-        match send {
-            Ok(response) => {
-                result.status = Some(response.status);
-                result.time_ms = started.elapsed().as_millis() as i64;
-
-                // Script test failures fail the step.
-                if workflow.fail_on_script_test_failure {
-                    let failed: Vec<String> = response
-                        .test_results
-                        .as_deref()
-                        .unwrap_or(&[])
-                        .iter()
-                        .filter(|t| !t.passed)
-                        .map(|t| t.name.clone())
-                        .collect();
-                    if !failed.is_empty() {
-                        result.error =
-                            Some(format!("Script test(s) failed: {}", failed.join(", ")));
-                        result.action_taken = "fail".into();
-                        run.steps.push(result);
-                        run.status = WorkflowRunStatus::Failed;
-                        break;
-                    }
-                }
-
-                // Script env_updates merge back into workflow variables.
-                if workflow.import_script_vars {
-                    if let Some(updates) = &response.env_updates {
-                        for (k, v) in updates {
-                            vars.insert(k.clone(), v.clone());
-                        }
-                    }
-                }
-
-                // Extract variables for later steps.
-                let mut extraction_error = None;
-                for extraction in &step.extract {
-                    match extract_value(&response, &extraction.from) {
-                        Some(value) => {
-                            vars.insert(extraction.to.clone(), value.clone());
-                            result.extracted.push(ExtractedValue {
-                                name: extraction.to.clone(),
-                                value,
-                                secret: extraction.secret
-                                    || is_secret_variable_name(&extraction.to),
-                            });
-                        }
-                        None => {
-                            if let Some(default) = &extraction.default {
-                                vars.insert(extraction.to.clone(), default.clone());
-                            } else if extraction.required {
-                                extraction_error = Some(format!(
-                                    "Extraction '{}' not found in response",
-                                    extraction.from
-                                ));
-                                break;
-                            }
-                        }
-                    }
-                }
-                if let Some(msg) = extraction_error {
-                    result.error = Some(msg);
-                    result.action_taken = "fail".into();
-                    run.steps.push(result);
-                    run.status = WorkflowRunStatus::Failed;
-                    break;
-                }
-
-                // Assertions run after extraction.
-                if !step.expect.is_empty() {
-                    result.assertions = step
-                        .expect
-                        .iter()
-                        .map(|a| eval_assertion(a, Some(&response), &vars))
-                        .collect();
-                    let failed: Vec<&AssertionResult> =
-                        result.assertions.iter().filter(|a| !a.passed).collect();
-                    if !failed.is_empty() && !step.continue_on_failure {
-                        result.error = Some(format!(
-                            "Assertion(s) failed: {}",
-                            failed
-                                .iter()
-                                .map(|a| a.message.clone().unwrap_or_else(|| a.path.clone()))
-                                .collect::<Vec<_>>()
-                                .join(", ")
-                        ));
-                        result.action_taken = "fail".into();
-                        run.steps.push(result);
-                        run.status = WorkflowRunStatus::Failed;
-                        break;
-                    }
-                }
-
-                // set: workflow variables after a successful step.
-                for set in &step.set {
-                    vars.insert(
-                        set.name.clone(),
-                        db::environments::interpolate(&set.value, &vars),
-                    );
-                }
-
+            StepOutcome::Executed(response) => {
                 let (label, branch) = resolve_branch(step, &response, &vars, &workflow.steps);
+                let mut result = result;
                 result.action_taken = label;
                 match branch {
                     Branch::Next => {
@@ -752,20 +819,51 @@ pub async fn run_workflow(
                     }
                 }
             }
-            Err(e) => {
-                result.time_ms = started.elapsed().as_millis() as i64;
-                result.error = Some(e.to_string());
-                result.action_taken = "fail".into();
-                run.steps.push(result);
-                run.status = WorkflowRunStatus::Failed;
-                break;
-            }
         }
     }
 
     if run.status == WorkflowRunStatus::Running {
         run.status = WorkflowRunStatus::Success;
     }
+
+    // Teardown runs ALWAYS (success, failure, cancel or timeout), in order,
+    // best-effort. Teardown steps can use run_if and all variables gathered
+    // so far; a failing step is recorded and execution continues.
+    if !workflow.teardown.is_empty() {
+        let mut teardown_results = Vec::new();
+        for step in &workflow.teardown {
+            // run_if against the variables gathered so far.
+            if let Some(cond) = &step.run_if {
+                if !eval_condition(cond, None, &vars) {
+                    teardown_results.push(StepRunResult {
+                        step_id: step.id.clone(),
+                        step_name: step.name.clone(),
+                        status: None,
+                        time_ms: 0,
+                        extracted: Vec::new(),
+                        action_taken: "skipped".to_string(),
+                        error: None,
+                        attempt: 1,
+                        skipped: true,
+                        assertions: Vec::new(),
+                        is_teardown: true,
+                    });
+                    continue;
+                }
+            }
+            let (mut result, _outcome) =
+                execute_step(state, &workflow, step, &mut vars, 1, true, cancel.as_ref()).await;
+            result.action_taken = if result.error.is_some() {
+                "fail".to_string()
+            } else {
+                "continue".to_string()
+            };
+            teardown_results.push(result);
+        }
+        run.teardown_status = Some(teardown_status(&teardown_results));
+        run.steps.extend(teardown_results);
+    }
+
     run.finished_at = Some(now_iso());
     // Mask secrets before the run is persisted or returned — the real
     // values only ever live in the in-memory variable map.
@@ -1166,6 +1264,48 @@ mod tests {
         }
     }
 
+    fn step_result(error: Option<&str>, skipped: bool) -> StepRunResult {
+        StepRunResult {
+            step_id: "s".into(),
+            step_name: "s".into(),
+            status: None,
+            time_ms: 0,
+            extracted: Vec::new(),
+            action_taken: "continue".into(),
+            error: error.map(str::to_string),
+            attempt: 1,
+            skipped,
+            assertions: Vec::new(),
+            is_teardown: true,
+        }
+    }
+
+    #[test]
+    fn teardown_status_covers_success_partial_failed_skipped() {
+        use veyak_models::TeardownStatus;
+        // No steps / all skipped → Skipped.
+        assert_eq!(teardown_status(&[]), TeardownStatus::Skipped);
+        assert_eq!(
+            teardown_status(&[step_result(None, true)]),
+            TeardownStatus::Skipped
+        );
+        // All succeeded → Success.
+        assert_eq!(
+            teardown_status(&[step_result(None, false), step_result(None, false)]),
+            TeardownStatus::Success
+        );
+        // Some failed → Partial.
+        assert_eq!(
+            teardown_status(&[step_result(None, false), step_result(Some("x"), false)]),
+            TeardownStatus::Partial
+        );
+        // All failed → Failed.
+        assert_eq!(
+            teardown_status(&[step_result(Some("x"), false), step_result(Some("y"), false)]),
+            TeardownStatus::Failed
+        );
+    }
+
     fn request_with(url: &str, header_val: &str) -> veyak_models::ApiRequest {
         veyak_models::ApiRequest {
             id: "r".into(),
@@ -1343,6 +1483,7 @@ mod tests {
             import_script_vars: true,
             fail_on_script_test_failure: true,
             inputs: Vec::new(),
+            teardown: Vec::new(),
             created_at: String::new(),
             updated_at: String::new(),
         };
@@ -1367,6 +1508,7 @@ mod tests {
             import_script_vars: true,
             fail_on_script_test_failure: true,
             inputs: Vec::new(),
+            teardown: Vec::new(),
             created_at: String::new(),
             updated_at: String::new(),
         };
