@@ -1616,9 +1616,16 @@ pub enum WorkflowRunEvent {
         run_id: String,
         result: Box<StepRunResult>,
     },
+    /// Terminal event: the run completed (any status) and was persisted.
+    /// Carries the full secret-masked run record.
     RunFinished {
         run_id: String,
-        status: WorkflowRunStatus,
+        run: Box<WorkflowRun>,
+    },
+    /// The run never started (validation errors, not found, already
+    /// running). Terminal.
+    RunError {
+        message: String,
     },
 }
 

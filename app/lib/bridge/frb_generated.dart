@@ -4269,7 +4269,7 @@ sse_encode_StreamSink_workflow_run_event_Sse(sink, serializer);
             },
             codec: 
         SseCodec(
-          decodeSuccessData: sse_decode_workflow_run,
+          decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_String,
         )
         ,
@@ -5297,6 +5297,9 @@ return dco_decode_graph_ql_type_ref(raw); }
 @protected StepRunResult dco_decode_box_step_run_result(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return dco_decode_step_run_result(raw); }
 
+@protected WorkflowRun dco_decode_box_workflow_run(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dco_decode_workflow_run(raw); }
+
 @protected Collection dco_decode_collection(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 final arr = raw as List<dynamic>;
                 if (arr.length != 5) throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
@@ -6073,7 +6076,8 @@ switch (raw[0]) {
                 case 0: return WorkflowRunEvent_RunStarted(runId: dco_decode_String(raw[1]),);
 case 1: return WorkflowRunEvent_StepStarted(runId: dco_decode_String(raw[1]),stepId: dco_decode_String(raw[2]),stepName: dco_decode_String(raw[3]),);
 case 2: return WorkflowRunEvent_StepFinished(runId: dco_decode_String(raw[1]),result: dco_decode_box_step_run_result(raw[2]),);
-case 3: return WorkflowRunEvent_RunFinished(runId: dco_decode_String(raw[1]),status: dco_decode_workflow_run_status(raw[2]),);
+case 3: return WorkflowRunEvent_RunFinished(runId: dco_decode_String(raw[1]),run: dco_decode_box_workflow_run(raw[2]),);
+case 4: return WorkflowRunEvent_RunError(message: dco_decode_String(raw[1]),);
                 default: throw Exception("unreachable");
             } }
 
@@ -6402,6 +6406,9 @@ return (sse_decode_graph_ql_type_ref(deserializer)); }
 
 @protected StepRunResult sse_decode_box_step_run_result(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 return (sse_decode_step_run_result(deserializer)); }
+
+@protected WorkflowRun sse_decode_box_workflow_run(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_workflow_run(deserializer)); }
 
 @protected Collection sse_decode_collection(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 var var_id = sse_decode_String(deserializer);
@@ -7521,8 +7528,9 @@ var var_stepName = sse_decode_String(deserializer);
 return WorkflowRunEvent_StepStarted(runId: var_runId, stepId: var_stepId, stepName: var_stepName);case 2: var var_runId = sse_decode_String(deserializer);
 var var_result = sse_decode_box_step_run_result(deserializer);
 return WorkflowRunEvent_StepFinished(runId: var_runId, result: var_result);case 3: var var_runId = sse_decode_String(deserializer);
-var var_status = sse_decode_workflow_run_status(deserializer);
-return WorkflowRunEvent_RunFinished(runId: var_runId, status: var_status); default: throw UnimplementedError(''); }
+var var_run = sse_decode_box_workflow_run(deserializer);
+return WorkflowRunEvent_RunFinished(runId: var_runId, run: var_run);case 4: var var_message = sse_decode_String(deserializer);
+return WorkflowRunEvent_RunError(message: var_message); default: throw UnimplementedError(''); }
              }
 
 @protected WorkflowRunStatus sse_decode_workflow_run_status(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
@@ -7848,6 +7856,9 @@ sse_encode_graph_ql_type_ref(self, serializer); }
 
 @protected void sse_encode_box_step_run_result(StepRunResult self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_step_run_result(self, serializer); }
+
+@protected void sse_encode_box_workflow_run(WorkflowRun self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_workflow_run(self, serializer); }
 
 @protected void sse_encode_collection(Collection self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_String(self.id, serializer);
@@ -8766,8 +8777,9 @@ sse_encode_String(stepId, serializer);
 sse_encode_String(stepName, serializer);
 case WorkflowRunEvent_StepFinished(runId: final runId,result: final result): sse_encode_i_32(2, serializer); sse_encode_String(runId, serializer);
 sse_encode_box_step_run_result(result, serializer);
-case WorkflowRunEvent_RunFinished(runId: final runId,status: final status): sse_encode_i_32(3, serializer); sse_encode_String(runId, serializer);
-sse_encode_workflow_run_status(status, serializer);
+case WorkflowRunEvent_RunFinished(runId: final runId,run: final run): sse_encode_i_32(3, serializer); sse_encode_String(runId, serializer);
+sse_encode_box_workflow_run(run, serializer);
+case WorkflowRunEvent_RunError(message: final message): sse_encode_i_32(4, serializer); sse_encode_String(message, serializer);
   } }
 
 @protected void sse_encode_workflow_run_status(WorkflowRunStatus self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs

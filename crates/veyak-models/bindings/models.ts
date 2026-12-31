@@ -543,7 +543,7 @@ teardownStatus?: TeardownStatus, };
 /**
  * A live progress event emitted while a workflow runs.
  */
-export type WorkflowRunEvent = { "type": "runStarted", "data": { run_id: string, } } | { "type": "stepStarted", "data": { run_id: string, step_id: string, step_name: string, } } | { "type": "stepFinished", "data": { run_id: string, result: StepRunResult, } } | { "type": "runFinished", "data": { run_id: string, status: WorkflowRunStatus, } };
+export type WorkflowRunEvent = { "type": "runStarted", "data": { run_id: string, } } | { "type": "stepStarted", "data": { run_id: string, step_id: string, step_name: string, } } | { "type": "stepFinished", "data": { run_id: string, result: StepRunResult, } } | { "type": "runFinished", "data": { run_id: string, run: WorkflowRun, } } | { "type": "runError", "data": { message: string, } };
 
 export type WorkflowRunStatus = "running" | "success" | "failed" | "cancelled";
 

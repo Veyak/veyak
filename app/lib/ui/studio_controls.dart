@@ -1286,6 +1286,40 @@ Future<String?> showStudioPrompt(
   return completer.future;
 }
 
+/// Show a modal overlay built on [StudioModal] (or any widget) with a
+/// dimmed backdrop. The builder receives a `close` callback that pops the
+/// overlay and completes the future with an optional value.
+Future<T?> showStudioOverlay<T>(
+  BuildContext context,
+  Widget Function(BuildContext context, void Function([T? value]) close)
+      builder,
+) {
+  final completer = Completer<T?>();
+  late OverlayEntry entry;
+
+  void close([T? value]) {
+    if (completer.isCompleted) return;
+    completer.complete(value);
+    entry.remove();
+  }
+
+  entry = OverlayEntry(
+    builder: (ctx) => Stack(
+      children: [
+        Positioned.fill(
+          child: GestureDetector(
+            onTap: () => close(),
+            child: Container(color: const Color(0x88000000)),
+          ),
+        ),
+        Center(child: builder(ctx, close)),
+      ],
+    ),
+  );
+  Overlay.of(context).insert(entry);
+  return completer.future;
+}
+
 class _StudioPromptOverlay extends StatefulWidget {
   final String title;
   final String hint;

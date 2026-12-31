@@ -186,6 +186,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_ResponseSnapshotPt
 
 @protected StepRunResult dco_decode_box_step_run_result(dynamic raw);
 
+@protected WorkflowRun dco_decode_box_workflow_run(dynamic raw);
+
 @protected Collection dco_decode_collection(dynamic raw);
 
 @protected CollectionTree dco_decode_collection_tree(dynamic raw);
@@ -628,6 +630,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_ResponseSnapshotPt
 
 @protected StepRunResult sse_decode_box_step_run_result(SseDeserializer deserializer);
 
+@protected WorkflowRun sse_decode_box_workflow_run(SseDeserializer deserializer);
+
 @protected Collection sse_decode_collection(SseDeserializer deserializer);
 
 @protected CollectionTree sse_decode_collection_tree(SseDeserializer deserializer);
@@ -1069,6 +1073,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_ResponseSnapshotPt
 @protected void sse_encode_box_graph_ql_type_ref(GraphQlTypeRef self, SseSerializer serializer);
 
 @protected void sse_encode_box_step_run_result(StepRunResult self, SseSerializer serializer);
+
+@protected void sse_encode_box_workflow_run(WorkflowRun self, SseSerializer serializer);
 
 @protected void sse_encode_collection(Collection self, SseSerializer serializer);
 

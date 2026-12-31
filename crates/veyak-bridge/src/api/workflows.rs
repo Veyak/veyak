@@ -38,14 +38,15 @@ pub async fn run_workflow(
 }
 
 /// Run a workflow, streaming live progress events (RunStarted / StepStarted
-/// / StepFinished / RunFinished) to `sink` as they happen. Returns the
-/// finished run record.
+/// / StepFinished / RunFinished) to `sink` as they happen. `RunFinished`
+/// carries the final run record; when the run never starts (validation
+/// errors, already running), a terminal `RunError` is emitted instead.
 pub async fn run_workflow_stream(
     workspaceid: String,
     workflowid: String,
     inputs: std::collections::HashMap<String, String>,
     sink: crate::frb_generated::StreamSink<veyak_models::WorkflowRunEvent>,
-) -> Result<WorkflowRun, String> {
+) -> Result<(), String> {
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     let forward = tokio::spawn(async move {
         while let Some(event) = rx.recv().await {
@@ -60,12 +61,19 @@ pub async fn run_workflow_stream(
         &workflowid,
         inputs,
         None,
-        Some(tx),
+        Some(tx.clone()),
     )
-    .await
-    .map_err(|e| e.to_string());
+    .await;
+    // The stream is the contract: surface start-up failures as a terminal
+    // event so listeners aren't left hanging.
+    if let Err(e) = &result {
+        let _ = tx.send(veyak_models::WorkflowRunEvent::RunError {
+            message: e.to_string(),
+        });
+    }
+    drop(tx);
     let _ = forward.await;
-    result
+    result.map(|_| ()).map_err(|e| e.to_string())
 }
 
 /// Cancel an active workflow run by run id.
