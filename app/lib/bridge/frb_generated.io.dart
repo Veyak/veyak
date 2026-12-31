@@ -328,6 +328,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_ResponseSnapshotPt
 
 @protected List<UploadedFile> dco_decode_list_uploaded_file(dynamic raw);
 
+@protected List<ValidationIssue> dco_decode_list_validation_issue(dynamic raw);
+
 @protected List<Workflow> dco_decode_list_workflow(dynamic raw);
 
 @protected List<WorkflowInput> dco_decode_list_workflow_input(dynamic raw);
@@ -459,6 +461,10 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_ResponseSnapshotPt
 @protected User dco_decode_user(dynamic raw);
 
 @protected BigInt dco_decode_usize(dynamic raw);
+
+@protected ValidationIssue dco_decode_validation_issue(dynamic raw);
+
+@protected ValidationSeverity dco_decode_validation_severity(dynamic raw);
 
 @protected Workflow dco_decode_workflow(dynamic raw);
 
@@ -764,6 +770,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_ResponseSnapshotPt
 
 @protected List<UploadedFile> sse_decode_list_uploaded_file(SseDeserializer deserializer);
 
+@protected List<ValidationIssue> sse_decode_list_validation_issue(SseDeserializer deserializer);
+
 @protected List<Workflow> sse_decode_list_workflow(SseDeserializer deserializer);
 
 @protected List<WorkflowInput> sse_decode_list_workflow_input(SseDeserializer deserializer);
@@ -895,6 +903,10 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_ResponseSnapshotPt
 @protected User sse_decode_user(SseDeserializer deserializer);
 
 @protected BigInt sse_decode_usize(SseDeserializer deserializer);
+
+@protected ValidationIssue sse_decode_validation_issue(SseDeserializer deserializer);
+
+@protected ValidationSeverity sse_decode_validation_severity(SseDeserializer deserializer);
 
 @protected Workflow sse_decode_workflow(SseDeserializer deserializer);
 
@@ -1200,6 +1212,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_ResponseSnapshotPt
 
 @protected void sse_encode_list_uploaded_file(List<UploadedFile> self, SseSerializer serializer);
 
+@protected void sse_encode_list_validation_issue(List<ValidationIssue> self, SseSerializer serializer);
+
 @protected void sse_encode_list_workflow(List<Workflow> self, SseSerializer serializer);
 
 @protected void sse_encode_list_workflow_input(List<WorkflowInput> self, SseSerializer serializer);
@@ -1331,6 +1345,10 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_ResponseSnapshotPt
 @protected void sse_encode_user(User self, SseSerializer serializer);
 
 @protected void sse_encode_usize(BigInt self, SseSerializer serializer);
+
+@protected void sse_encode_validation_issue(ValidationIssue self, SseSerializer serializer);
+
+@protected void sse_encode_validation_severity(ValidationSeverity self, SseSerializer serializer);
 
 @protected void sse_encode_workflow(Workflow self, SseSerializer serializer);
 

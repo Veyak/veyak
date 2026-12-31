@@ -1454,7 +1454,7 @@ pub async fn dispatch_tool(state: &CoreState, name: &str, args: Value) -> Result
         "validate_workflow" => {
             let id = require_str(&args, "workflow_id")?;
             let (_, wf) = resolve_workflow(state, &id).await?;
-            let issues = crate::workflow::validate_workflow(&wf);
+            let issues = crate::workflow::validate_workflow(&state.data_dir, &wf);
             pretty(&issues)
         }
         other => Err(format!("Unknown tool: {other}")),

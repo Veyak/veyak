@@ -52,6 +52,17 @@ pub async fn cancel_workflow_run(state: &CoreState, run_id: String) -> AppResult
     }
 }
 
+/// Validate a workflow definition without executing it. Returns structured
+/// issues; error-severity issues block runs.
+pub async fn validate_workflow(
+    state: &CoreState,
+    workspace_id: String,
+    workflow_id: String,
+) -> AppResult<Vec<veyak_models::ValidationIssue>> {
+    let workflow = db::workflows::get_workflow(&state.data_dir, &workspace_id, &workflow_id)?;
+    Ok(workflow::validate_workflow(&state.data_dir, &workflow))
+}
+
 pub async fn list_workflow_runs(
     state: &CoreState,
     workspace_id: String,

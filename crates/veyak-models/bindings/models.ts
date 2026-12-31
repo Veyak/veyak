@@ -455,6 +455,28 @@ path: string, };
 export type User = { sub: string, name?: string, email?: string, picture?: string, updatedAt?: string, };
 
 /**
+ * A structured workflow validation finding.
+ */
+export type ValidationIssue = { severity: ValidationSeverity, 
+/**
+ * The step the issue belongs to, when applicable.
+ */
+stepId?: string, 
+/**
+ * Stable machine-readable code (e.g. `missing-goto-target`).
+ */
+code: string, 
+/**
+ * Human-readable explanation.
+ */
+message: string, };
+
+/**
+ * Severity of a workflow validation issue.
+ */
+export type ValidationSeverity = "error" | "warning";
+
+/**
  * A workflow: an ordered chain of request steps with status-code-driven
  * branching and variable extraction between steps.
  *

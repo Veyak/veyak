@@ -1622,6 +1622,35 @@ pub enum WorkflowRunEvent {
     },
 }
 
+/// Severity of a workflow validation issue.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "models.ts")]
+#[cfg_attr(feature = "frb-codegen", flutter_rust_bridge::frb(non_opaque))]
+pub enum ValidationSeverity {
+    /// Blocks the run.
+    Error,
+    /// Advisory only.
+    Warning,
+}
+
+/// A structured workflow validation finding.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "models.ts")]
+#[cfg_attr(feature = "frb-codegen", flutter_rust_bridge::frb(non_opaque))]
+pub struct ValidationIssue {
+    pub severity: ValidationSeverity,
+    /// The step the issue belongs to, when applicable.
+    #[serde(default)]
+    #[ts(optional)]
+    pub step_id: Option<String>,
+    /// Stable machine-readable code (e.g. `missing-goto-target`).
+    pub code: String,
+    /// Human-readable explanation.
+    pub message: String,
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "models.ts")]
