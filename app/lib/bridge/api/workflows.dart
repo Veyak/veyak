@@ -28,6 +28,9 @@ Stream<WorkflowRunEvent>  runWorkflowStream({required String workspaceid , requi
 /// Cancel an active workflow run by run id.
 Future<void>  cancelWorkflowRun({required String runid }) => RustLib.instance.api.crateApiWorkflowsCancelWorkflowRun(runid: runid);
 
+/// Validate a workflow definition without executing it.
+Future<List<ValidationIssue>>  validateWorkflow({required String workspaceid , required String workflowid }) => RustLib.instance.api.crateApiWorkflowsValidateWorkflow(workspaceid: workspaceid, workflowid: workflowid);
+
 Future<List<WorkflowRun>>  listWorkflowRuns({required String workspaceid , required String workflowid }) => RustLib.instance.api.crateApiWorkflowsListWorkflowRuns(workspaceid: workspaceid, workflowid: workflowid);
 
             

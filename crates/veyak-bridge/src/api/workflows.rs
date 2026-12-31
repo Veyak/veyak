@@ -75,6 +75,16 @@ pub async fn cancel_workflow_run(runid: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// Validate a workflow definition without executing it.
+pub async fn validate_workflow(
+    workspaceid: String,
+    workflowid: String,
+) -> Result<Vec<veyak_models::ValidationIssue>, String> {
+    veyak_core::commands::workflows::validate_workflow(crate::core(), workspaceid, workflowid)
+        .await
+        .map_err(|e| e.to_string())
+}
+
 pub async fn list_workflow_runs(
     workspaceid: String,
     workflowid: String,

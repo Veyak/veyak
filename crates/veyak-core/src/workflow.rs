@@ -736,6 +736,21 @@ pub async fn run_workflow(
     events: Option<tokio::sync::mpsc::UnboundedSender<WorkflowRunEvent>>,
 ) -> AppResult<WorkflowRun> {
     let workflow = db::workflows::get_workflow(&state.data_dir, workspace_id, workflow_id)?;
+
+    // Validate before running: error-severity issues block the run.
+    let issues = validate_workflow(&state.data_dir, &workflow);
+    let errors: Vec<String> = issues
+        .iter()
+        .filter(|i| i.severity == veyak_models::ValidationSeverity::Error)
+        .map(|i| i.message.clone())
+        .collect();
+    if !errors.is_empty() {
+        return Err(veyak_error::AppError::Invalid(format!(
+            "Workflow is invalid: {}",
+            errors.join("; ")
+        )));
+    }
+
     let mut run = WorkflowRun {
         id: new_id(),
         workflow_id: workflow.id.clone(),
@@ -1079,31 +1094,503 @@ fn mask_secret_occurrences(text: &mut String, secret_values: &[String]) {
 }
 
 /// Validate a workflow definition without executing it.
-pub fn validate_workflow(workflow: &Workflow) -> AppResult<Vec<String>> {
-    let mut warnings = Vec::new();
-    let ids: Vec<&str> = workflow.steps.iter().map(|s| s.id.as_str()).collect();
-    for step in &workflow.steps {
-        if step.request_id.is_empty() {
-            warnings.push(format!("Step '{}' has no request selected", step.name));
+///
+/// Returns structured issues; anything with `Error` severity blocks a run.
+/// `data_dir` is used to resolve step request references (missing, deleted
+/// or non-HTTP requests) and to scan request templates for variables.
+pub fn validate_workflow(
+    data_dir: &veyak_db::DataDir,
+    workflow: &Workflow,
+) -> Vec<veyak_models::ValidationIssue> {
+    use veyak_models::{ValidationIssue, ValidationSeverity};
+
+    let mut issues = Vec::new();
+    macro_rules! error {
+        ($step_id:expr, $code:expr, $message:expr $(,)?) => {
+            issues.push(ValidationIssue {
+                severity: ValidationSeverity::Error,
+                step_id: $step_id,
+                code: $code.to_string(),
+                message: $message,
+            })
+        };
+    }
+    macro_rules! warn {
+        ($step_id:expr, $code:expr, $message:expr $(,)?) => {
+            issues.push(ValidationIssue {
+                severity: ValidationSeverity::Warning,
+                step_id: $step_id,
+                code: $code.to_string(),
+                message: $message,
+            })
+        };
+    }
+
+    // 1. Empty workflow.
+    if workflow.steps.is_empty() {
+        error!(None, "empty-workflow", "Workflow has no steps".to_string(),);
+    }
+
+    // 2. Duplicate step ids (across steps and teardown, which share the
+    //    id namespace for goto targets).
+    let all_steps: Vec<&veyak_models::WorkflowStep> = workflow
+        .steps
+        .iter()
+        .chain(workflow.teardown.iter())
+        .collect();
+    let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
+    for step in &all_steps {
+        if !seen.insert(step.id.as_str()) {
+            error!(
+                Some(step.id.clone()),
+                "duplicate-step-id",
+                format!("Duplicate step id '{}'", step.id),
+            );
         }
-        for rule in &step.on_status {
-            if let StepAction::Goto { step_id: target } = &rule.action {
-                if !ids.contains(&target.as_str()) {
-                    warnings.push(format!(
-                        "Step '{}' has a goto rule pointing at a missing step id '{target}'",
+    }
+    let ids: Vec<&str> = all_steps.iter().map(|s| s.id.as_str()).collect();
+
+    // Variables defined by the workflow itself: built-ins, inputs,
+    // extractions, set. Environment variables may define more at run time,
+    // so an unknown name is a warning unless strict_variables is on.
+    let mut defined: std::collections::HashSet<String> = [
+        "$uuid",
+        "$shortuuid",
+        "$timestamp",
+        "$isoTimestamp",
+        "$randomInt",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    for input in &workflow.inputs {
+        defined.insert(input.name.clone());
+    }
+    for step in &all_steps {
+        for extraction in &step.extract {
+            defined.insert(extraction.to.clone());
+        }
+        for set in &step.set {
+            defined.insert(set.name.clone());
+        }
+    }
+
+    // 12. Built-in shadowing.
+    let builtins = [
+        "$uuid",
+        "$shortuuid",
+        "$timestamp",
+        "$isoTimestamp",
+        "$randomInt",
+    ];
+    for input in &workflow.inputs {
+        if builtins.contains(&input.name.as_str()) {
+            warn!(
+                None,
+                "builtin-shadowing",
+                format!("Input '{}' shadows a built-in variable", input.name),
+            );
+        }
+    }
+    for step in &all_steps {
+        for name in step
+            .extract
+            .iter()
+            .map(|e| &e.to)
+            .chain(step.set.iter().map(|s| &s.name))
+        {
+            if builtins.contains(&name.as_str()) {
+                warn!(
+                    Some(step.id.clone()),
+                    "builtin-shadowing",
+                    format!(
+                        "Step '{}' defines '{}' which shadows a built-in",
+                        step.name, name
+                    ),
+                );
+            }
+        }
+    }
+
+    // Helper: check a condition's regex/JSONPath syntax.
+    let check_condition = |cond: &Condition, step_id: &str, issues: &mut Vec<ValidationIssue>| {
+        if cond.op == ConditionOp::Matches {
+            if let Some(rhs) = &cond.value {
+                if let Err(e) = regex::Regex::new(rhs) {
+                    issues.push(ValidationIssue {
+                        severity: ValidationSeverity::Error,
+                        step_id: Some(step_id.to_string()),
+                        code: "invalid-regex".to_string(),
+                        message: format!("Invalid regex '{rhs}': {e}"),
+                    });
+                }
+            }
+        }
+        let body_path = cond.path.strip_prefix("body.").unwrap_or(&cond.path);
+        if body_path.starts_with('$') {
+            if let Err(e) = serde_json_path::JsonPath::parse(body_path) {
+                issues.push(ValidationIssue {
+                    severity: ValidationSeverity::Error,
+                    step_id: Some(step_id.to_string()),
+                    code: "invalid-jsonpath".to_string(),
+                    message: format!("Invalid JSONPath '{body_path}': {e}"),
+                });
+            }
+        }
+    };
+
+    // Per-step checks.
+    for step in &all_steps {
+        let is_teardown = workflow.teardown.iter().any(|s| s.id == step.id)
+            && !workflow.steps.iter().any(|s| s.id == step.id);
+
+        // 3. Request reference.
+        if step.request_id.is_empty() {
+            error!(
+                Some(step.id.clone()),
+                "missing-request",
+                format!("Step '{}' has no request selected", step.name),
+            );
+        } else {
+            match db::collections::get_request(data_dir, &step.request_id) {
+                Ok(RequestItem::Http(req)) => {
+                    // 6. Undefined variables in the request template.
+                    let mut templates = vec![req.url.clone()];
+                    templates.extend(req.params.iter().map(|r| format!("{}{}", r.key, r.value)));
+                    templates.extend(req.headers.iter().map(|r| format!("{}{}", r.key, r.value)));
+                    if let Some(raw) = &req.body.raw {
+                        templates.push(raw.clone());
+                    }
+                    for template in &templates {
+                        for name in referenced_variables(template) {
+                            if !defined.contains(&name) {
+                                let severity = if workflow.strict_variables {
+                                    ValidationSeverity::Error
+                                } else {
+                                    ValidationSeverity::Warning
+                                };
+                                issues.push(ValidationIssue {
+                                    severity,
+                                    step_id: Some(step.id.clone()),
+                                    code: "undefined-variable".to_string(),
+                                    message: format!(
+                                        "Step '{}' references {{{{{name}}}}} which the workflow never defines (the environment may still provide it)",
+                                        step.name
+                                    ),
+                                });
+                            }
+                        }
+                    }
+                }
+                Ok(_) => error!(
+                    Some(step.id.clone()),
+                    "non-http-request",
+                    format!(
+                        "Step '{}' references a non-HTTP request; only HTTP requests can run in a workflow",
                         step.name
-                    ));
+                    ),
+                ),
+                Err(_) => error!(
+                    Some(step.id.clone()),
+                    "missing-request",
+                    format!(
+                        "Step '{}' references request '{}' which does not exist",
+                        step.name, step.request_id
+                    ),
+                ),
+            }
+        }
+
+        // 4. Goto targets (status rules and condition rules).
+        let actions = step
+            .on_status
+            .iter()
+            .map(|r| &r.action)
+            .chain(step.conditions.iter().map(|r| &r.action));
+        for action in actions {
+            if let StepAction::Goto { step_id: target } = action {
+                if !ids.contains(&target.as_str()) {
+                    error!(
+                        Some(step.id.clone()),
+                        "missing-goto-target",
+                        format!(
+                            "Step '{}' has a goto rule pointing at a missing step id '{target}'",
+                            step.name
+                        ),
+                    );
+                }
+                // Teardown steps may not jump back into the main flow.
+                if is_teardown && workflow.steps.iter().any(|s| &s.id == target) {
+                    error!(
+                        Some(step.id.clone()),
+                        "teardown-goto",
+                        format!(
+                            "Teardown step '{}' jumps into the main flow ('{target}'); teardown steps can only chain within teardown",
+                            step.name
+                        ),
+                    );
+                }
+            }
+            // 8. Retry bounds.
+            if let StepAction::Retry {
+                max_attempts,
+                delay_ms,
+                ..
+            } = action
+            {
+                if *max_attempts == 0 {
+                    error!(
+                        Some(step.id.clone()),
+                        "unbounded-retry",
+                        format!(
+                            "Step '{}' has a retry rule with max_attempts 0 (unbounded)",
+                            step.name
+                        ),
+                    );
+                } else if *delay_ms == 0 {
+                    warn!(
+                        Some(step.id.clone()),
+                        "retry-without-delay",
+                        format!(
+                            "Step '{}' retries with no delay — this can hammer the server",
+                            step.name
+                        ),
+                    );
+                }
+            }
+        }
+
+        // 7. Duplicate status rules.
+        let mut statuses: std::collections::HashSet<u16> = std::collections::HashSet::new();
+        let mut classes: std::collections::HashSet<u8> = std::collections::HashSet::new();
+        for rule in &step.on_status {
+            if let Some(class) = rule.status_class {
+                if !classes.insert(class) {
+                    warn!(
+                        Some(step.id.clone()),
+                        "duplicate-status-rule",
+                        format!(
+                            "Step '{}' has more than one rule for status class {class}xx",
+                            step.name
+                        ),
+                    );
+                }
+            } else if !statuses.insert(rule.status) {
+                warn!(
+                    Some(step.id.clone()),
+                    "duplicate-status-rule",
+                    format!(
+                        "Step '{}' has more than one rule for status {}",
+                        step.name, rule.status
+                    ),
+                );
+            }
+        }
+
+        // 11. Condition syntax.
+        for rule in &step.conditions {
+            check_condition(&rule.when, &step.id, &mut issues);
+        }
+        if let Some(cond) = &step.run_if {
+            check_condition(cond, &step.id, &mut issues);
+        }
+
+        // 11. Extraction JSONPath syntax.
+        for extraction in &step.extract {
+            if let Some(path) = extraction.from.strip_prefix("body.") {
+                if path.starts_with('$') {
+                    if let Err(e) = serde_json_path::JsonPath::parse(path) {
+                        error!(
+                            Some(step.id.clone()),
+                            "invalid-jsonpath",
+                            format!("Invalid JSONPath '{path}': {e}"),
+                        );
+                    }
+                }
+            }
+        }
+
+        // 10. Teardown variable references: teardown always runs, even when
+        // the main flow failed before extracting a variable.
+        if is_teardown {
+            if let Some(cond) = &step.run_if {
+                if let Some(name) = cond.path.strip_prefix("var.") {
+                    let produced_by_teardown = workflow.teardown.iter().any(|s| {
+                        s.extract.iter().any(|e| e.to == name)
+                            || s.set.iter().any(|v| v.name == name)
+                    });
+                    let static_source =
+                        workflow.inputs.iter().any(|i| i.name == name) || builtins.contains(&name);
+                    if !produced_by_teardown && !static_source {
+                        warn!(
+                            Some(step.id.clone()),
+                            "teardown-var-ref",
+                            format!(
+                                "Teardown step '{}' tests var '{name}' which is only produced by the main flow — it may be unset when the run fails early",
+                                step.name
+                            ),
+                        );
+                    }
                 }
             }
         }
     }
-    Ok(warnings)
+
+    // 5. Unreachable steps: a main-flow step is reachable when it is the
+    // first step, or some step can fall through / goto into it.
+    let mut reachable: std::collections::HashSet<&str> = std::collections::HashSet::new();
+    if let Some(first) = workflow.steps.first() {
+        reachable.insert(first.id.as_str());
+    }
+    for (i, step) in workflow.steps.iter().enumerate() {
+        // Fall-through to the next step in order is possible when the step
+        // has a Continue action or no catch-all rule (unhandled non-error
+        // statuses continue by default).
+        let can_fall_through = step
+            .on_status
+            .iter()
+            .any(|r| matches!(r.action, StepAction::Continue))
+            || !step
+                .on_status
+                .iter()
+                .any(|r| r.status == 0 && r.status_class.is_none());
+        if can_fall_through && i + 1 < workflow.steps.len() {
+            reachable.insert(workflow.steps[i + 1].id.as_str());
+        }
+        for action in step
+            .on_status
+            .iter()
+            .map(|r| &r.action)
+            .chain(step.conditions.iter().map(|r| &r.action))
+        {
+            if let StepAction::Goto { step_id: target } = action {
+                reachable.insert(target.as_str());
+            }
+        }
+    }
+    for step in &workflow.steps {
+        if !reachable.contains(step.id.as_str()) {
+            warn!(
+                Some(step.id.clone()),
+                "unreachable-step",
+                format!("Step '{}' can never be reached", step.name),
+            );
+        }
+    }
+
+    // 9. Goto cycles with no exit: find strongly-connected components of
+    // the goto graph where no node in the component has any edge (goto,
+    // fall-through, stop/fail/continue) leaving it.
+    let goto_edges: std::collections::HashMap<&str, Vec<&str>> = {
+        let mut map: std::collections::HashMap<&str, Vec<&str>> = std::collections::HashMap::new();
+        for step in &workflow.steps {
+            let targets = step
+                .on_status
+                .iter()
+                .map(|r| &r.action)
+                .chain(step.conditions.iter().map(|r| &r.action))
+                .filter_map(|a| {
+                    if let StepAction::Goto { step_id: t } = a {
+                        Some(t.as_str())
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            map.insert(step.id.as_str(), targets);
+        }
+        map
+    };
+    for step in &workflow.steps {
+        // DFS from each goto target: can we get back to this step using
+        // only goto edges, with no stop/fail/continue exit anywhere in the
+        // cycle? Approximation: a cycle where every member's ONLY actions
+        // are gotos into the cycle.
+        let mut stack = goto_edges
+            .get(step.id.as_str())
+            .cloned()
+            .unwrap_or_default();
+        let mut visited: std::collections::HashSet<&str> = std::collections::HashSet::new();
+        let mut cycle_members: std::collections::HashSet<&str> = std::collections::HashSet::new();
+        let mut closes = false;
+        while let Some(node) = stack.pop() {
+            if node == step.id {
+                closes = true;
+            }
+            if visited.insert(node) {
+                cycle_members.insert(node);
+                if let Some(next) = goto_edges.get(node) {
+                    stack.extend(next.iter().copied());
+                }
+            }
+        }
+        if closes {
+            // Does every member of the reachable cycle lack a non-goto
+            // action (stop/fail/continue/retry) or a goto leaving the set?
+            let has_exit = cycle_members.iter().any(|member| {
+                workflow
+                    .steps
+                    .iter()
+                    .find(|s| s.id == *member)
+                    .map(|s| {
+                        s.on_status
+                            .iter()
+                            .map(|r| &r.action)
+                            .chain(s.conditions.iter().map(|r| &r.action))
+                            .any(|a| match a {
+                                StepAction::Goto { step_id: t } => {
+                                    !cycle_members.contains(t.as_str())
+                                }
+                                _ => true,
+                            })
+                    })
+                    .unwrap_or(true)
+            });
+            if !has_exit {
+                error!(
+                    Some(step.id.clone()),
+                    "infinite-loop",
+                    format!(
+                        "Step '{}' is part of a goto cycle with no exit — the run would loop until the visit cap or timeout",
+                        step.name
+                    ),
+                );
+            }
+        }
+    }
+
+    issues
+}
+
+/// Extract `{{name}}` variable references from a template string.
+fn referenced_variables(template: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    let mut rest = template;
+    while let Some(start) = rest.find("{{") {
+        let after = &rest[start + 2..];
+        if let Some(end) = after.find("}}") {
+            let name = after[..end].trim();
+            if !name.is_empty() {
+                names.push(name.to_string());
+            }
+            rest = &after[end + 2..];
+        } else {
+            break;
+        }
+    }
+    names
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use veyak_models::{ApiResponse, RequestBody, StatusRule, StepExtraction, WorkflowStep};
+
+    fn test_data_dir() -> veyak_db::DataDir {
+        let dir = std::env::temp_dir().join(format!("veyak-wf-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        veyak_db::init_data_dir(&dir).unwrap()
+    }
 
     fn response(status: u16, body: &str) -> ApiResponse {
         ApiResponse {
@@ -1745,9 +2232,12 @@ mod tests {
             created_at: String::new(),
             updated_at: String::new(),
         };
-        let warnings = validate_workflow(&wf).unwrap();
-        assert_eq!(warnings.len(), 1);
-        assert!(warnings[0].contains("ghost"));
+        let issues = validate_workflow(&test_data_dir(), &wf);
+        let goto = issues
+            .iter()
+            .find(|i| i.code == "missing-goto-target")
+            .expect("goto issue");
+        assert!(goto.message.contains("ghost"));
     }
 
     #[test]
@@ -1770,8 +2260,291 @@ mod tests {
             created_at: String::new(),
             updated_at: String::new(),
         };
-        let warnings = validate_workflow(&wf).unwrap();
-        assert!(warnings.iter().any(|w| w.contains("no request")));
+        let issues = validate_workflow(&test_data_dir(), &wf);
+        assert!(issues
+            .iter()
+            .any(|i| i.code == "missing-request" && i.message.contains("no request")));
+    }
+
+    fn workflow_with(steps: Vec<WorkflowStep>) -> Workflow {
+        Workflow {
+            id: "w".into(),
+            workspace_id: "ws".into(),
+            name: "w".into(),
+            description: String::new(),
+            steps,
+            layout: Default::default(),
+            strict_variables: false,
+            timeout_secs: 600,
+            import_script_vars: true,
+            fail_on_script_test_failure: true,
+            inputs: Vec::new(),
+            teardown: Vec::new(),
+            created_at: String::new(),
+            updated_at: String::new(),
+        }
+    }
+
+    fn codes(issues: &[veyak_models::ValidationIssue]) -> Vec<&str> {
+        issues.iter().map(|i| i.code.as_str()).collect()
+    }
+
+    #[test]
+    fn validate_flags_empty_workflow() {
+        let issues = validate_workflow(&test_data_dir(), &workflow_with(vec![]));
+        assert!(codes(&issues).contains(&"empty-workflow"));
+    }
+
+    #[test]
+    fn validate_flags_duplicate_step_ids() {
+        let issues = validate_workflow(
+            &test_data_dir(),
+            &workflow_with(vec![step("a", vec![]), step("a", vec![])]),
+        );
+        assert!(codes(&issues).contains(&"duplicate-step-id"));
+    }
+
+    #[test]
+    fn validate_flags_unreachable_steps() {
+        // "b" is not the first step, nothing gotos it, and "a" falls
+        // through to... wait: fall-through reaches the next in order, so
+        // make a third step unreachable via a goto over it.
+        let a = step(
+            "a",
+            vec![StatusRule {
+                status: 200,
+                status_class: None,
+                action: StepAction::Goto {
+                    step_id: "c".into(),
+                },
+            }],
+        );
+        let issues = validate_workflow(
+            &test_data_dir(),
+            &workflow_with(vec![a, step("b", vec![]), step("c", vec![])]),
+        );
+        // "b" is still reachable by fall-through from "a"; nothing flags.
+        assert!(!codes(&issues).contains(&"unreachable-step"));
+        // A step whose only rule is a catch-all Stop cannot fall through,
+        // so the next step in order is unreachable.
+        let stop = step(
+            "a",
+            vec![StatusRule {
+                status: 0,
+                status_class: None,
+                action: StepAction::Stop,
+            }],
+        );
+        let issues = validate_workflow(
+            &test_data_dir(),
+            &workflow_with(vec![stop, step("z", vec![])]),
+        );
+        assert!(codes(&issues).contains(&"unreachable-step"), "{issues:?}");
+        // Same with a catch-all goto that skips a step.
+        let goto_only = step(
+            "a",
+            vec![StatusRule {
+                status: 0,
+                status_class: None,
+                action: StepAction::Goto {
+                    step_id: "b".into(),
+                },
+            }],
+        );
+        let issues = validate_workflow(
+            &test_data_dir(),
+            &workflow_with(vec![goto_only, step("z", vec![]), step("b", vec![])]),
+        );
+        assert!(codes(&issues).contains(&"unreachable-step"), "{issues:?}");
+    }
+
+    #[test]
+    fn validate_flags_duplicate_status_rules() {
+        let s = step(
+            "a",
+            vec![
+                StatusRule {
+                    status: 200,
+                    status_class: None,
+                    action: StepAction::Continue,
+                },
+                StatusRule {
+                    status: 200,
+                    status_class: None,
+                    action: StepAction::Stop,
+                },
+            ],
+        );
+        let issues = validate_workflow(&test_data_dir(), &workflow_with(vec![s]));
+        assert!(codes(&issues).contains(&"duplicate-status-rule"));
+    }
+
+    #[test]
+    fn validate_flags_unbounded_retry() {
+        let s = step(
+            "a",
+            vec![StatusRule {
+                status: 500,
+                status_class: None,
+                action: StepAction::Retry {
+                    max_attempts: 0,
+                    delay_ms: 100,
+                    backoff: None,
+                },
+            }],
+        );
+        let issues = validate_workflow(&test_data_dir(), &workflow_with(vec![s]));
+        assert!(codes(&issues).contains(&"unbounded-retry"));
+    }
+
+    #[test]
+    fn validate_flags_invalid_regex_and_jsonpath() {
+        let mut s = step("a", vec![]);
+        s.conditions = vec![veyak_models::ConditionRule {
+            when: Condition {
+                path: "body.msg".into(),
+                op: ConditionOp::Matches,
+                value: Some("([unclosed".into()),
+            },
+            action: StepAction::Continue,
+        }];
+        s.extract = vec![StepExtraction {
+            from: "body.$[??bad".into(),
+            to: "x".into(),
+            secret: false,
+            required: false,
+            default: None,
+        }];
+        let issues = validate_workflow(&test_data_dir(), &workflow_with(vec![s]));
+        let codes = codes(&issues);
+        assert!(codes.contains(&"invalid-regex"), "{codes:?}");
+        assert!(codes.contains(&"invalid-jsonpath"), "{codes:?}");
+    }
+
+    #[test]
+    fn validate_flags_builtin_shadowing() {
+        let mut wf = workflow_with(vec![step("a", vec![])]);
+        wf.inputs = vec![veyak_models::WorkflowInput {
+            name: "$uuid".into(),
+            default: None,
+            secret: false,
+            description: String::new(),
+        }];
+        let issues = validate_workflow(&test_data_dir(), &wf);
+        assert!(codes(&issues).contains(&"builtin-shadowing"));
+    }
+
+    #[test]
+    fn validate_flags_infinite_goto_cycle_without_exit() {
+        let a = step(
+            "a",
+            vec![StatusRule {
+                status: 0,
+                status_class: None,
+                action: StepAction::Goto {
+                    step_id: "b".into(),
+                },
+            }],
+        );
+        let b = step(
+            "b",
+            vec![StatusRule {
+                status: 0,
+                status_class: None,
+                action: StepAction::Goto {
+                    step_id: "a".into(),
+                },
+            }],
+        );
+        let issues = validate_workflow(&test_data_dir(), &workflow_with(vec![a, b]));
+        assert!(codes(&issues).contains(&"infinite-loop"), "{issues:?}");
+        // A polling loop with a stop exit is fine.
+        let a = step(
+            "a",
+            vec![
+                StatusRule {
+                    status: 200,
+                    status_class: None,
+                    action: StepAction::Stop,
+                },
+                StatusRule {
+                    status: 0,
+                    status_class: None,
+                    action: StepAction::Goto {
+                        step_id: "a".into(),
+                    },
+                },
+            ],
+        );
+        let issues = validate_workflow(&test_data_dir(), &workflow_with(vec![a]));
+        assert!(!codes(&issues).contains(&"infinite-loop"), "{issues:?}");
+    }
+
+    #[test]
+    fn validate_flags_undefined_variables_by_strictness() {
+        // The step's request doesn't exist in the test dir, so undefined
+        // variables surface via a saved request. Save one first.
+        let dir = test_data_dir();
+        let collection = db::collections::create_collection(&dir, "ws", "c").unwrap();
+        let req = veyak_models::ApiRequest {
+            id: "req-undef".into(),
+            collection_id: collection.id.clone(),
+            folder_id: None,
+            sort_order: 0,
+            name: "r".into(),
+            method: veyak_models::HttpMethod::Get,
+            url: "http://x/{{missing_var}}".into(),
+            params: vec![],
+            headers: vec![],
+            cookies: vec![],
+            auth: Default::default(),
+            body: Default::default(),
+            pre_request_script: None,
+            pre_request_language: None,
+            post_request_script: None,
+            post_request_language: None,
+        };
+        db::collections::save_request(&dir, &RequestItem::Http(req)).unwrap();
+        let mut s = step("a", vec![]);
+        s.request_id = "req-undef".into();
+        let wf = workflow_with(vec![s.clone()]);
+        let issues = validate_workflow(&dir, &wf);
+        let undef = issues
+            .iter()
+            .find(|i| i.code == "undefined-variable")
+            .unwrap();
+        assert_eq!(undef.severity, veyak_models::ValidationSeverity::Warning);
+        // Strict mode upgrades it to an error.
+        let mut wf = workflow_with(vec![s]);
+        wf.strict_variables = true;
+        let issues = validate_workflow(&dir, &wf);
+        let undef = issues
+            .iter()
+            .find(|i| i.code == "undefined-variable")
+            .unwrap();
+        assert_eq!(undef.severity, veyak_models::ValidationSeverity::Error);
+    }
+
+    #[test]
+    fn validate_flags_teardown_var_refs_from_main_flow() {
+        let mut main = step("main", vec![]);
+        main.extract = vec![StepExtraction {
+            from: "body.id".into(),
+            to: "pool_id".into(),
+            secret: false,
+            required: false,
+            default: None,
+        }];
+        let mut td = step("td", vec![]);
+        td.run_if = Some(Condition {
+            path: "var.pool_id".into(),
+            op: ConditionOp::Exists,
+            value: None,
+        });
+        let mut wf = workflow_with(vec![main]);
+        wf.teardown = vec![td];
+        let issues = validate_workflow(&test_data_dir(), &wf);
+        assert!(codes(&issues).contains(&"teardown-var-ref"), "{issues:?}");
     }
 
     #[test]

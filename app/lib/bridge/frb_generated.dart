@@ -77,7 +77,7 @@ import 'third_party/veyak_models.dart';
                   String get codegenVersion => '2.13.0';
 
                   @override
-                  int get rustContentHash => 1515794357;
+                  int get rustContentHash => -907170545;
 
                   static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
                     stem: 'veyak_bridge',
@@ -424,6 +424,8 @@ Future<ThemeVariant> veyakModelsThemeVariantDefault();
 Future<void> crateApiCommandsUpdateSettings({required AppSettings settings });
 
 Future<User> veyakModelsUserDefault();
+
+Future<List<ValidationIssue>> crateApiWorkflowsValidateWorkflow({required String workspaceid , required String workflowid });
 
 Future<WsSavedMessage> crateApiCommandsWsAddSavedMessage({required String requestId , required String name , required String data });
 
@@ -4767,13 +4769,39 @@ sse_encode_String(value, serializer);
         );
         
 
+@override Future<List<ValidationIssue>> crateApiWorkflowsValidateWorkflow({required String workspaceid , required String workflowid })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(workspaceid, serializer);
+sse_encode_String(workflowid, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 169, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_list_validation_issue,
+          decodeErrorData: sse_decode_String,
+        )
+        ,
+            constMeta: kCrateApiWorkflowsValidateWorkflowConstMeta,
+            argValues: [workspaceid, workflowid],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiWorkflowsValidateWorkflowConstMeta => const TaskConstMeta(
+            debugName: "validate_workflow",
+            argNames: ["workspaceid", "workflowid"],
+        );
+        
+
 @override Future<WsSavedMessage> crateApiCommandsWsAddSavedMessage({required String requestId , required String name , required String data })  { return handler.executeNormal(NormalTask(
             callFfi: (port_) {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(requestId, serializer);
 sse_encode_String(name, serializer);
 sse_encode_String(data, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 169, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 170, port: port_);
             
             },
             codec: 
@@ -4799,7 +4827,7 @@ sse_encode_String(data, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(url, serializer);
 sse_encode_list_record_string_string(headers, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 170, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 171, port: port_);
             
             },
             codec: 
@@ -4825,7 +4853,7 @@ sse_encode_list_record_string_string(headers, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(requestId, serializer);
 sse_encode_String(messageId, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 171, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 172, port: port_);
             
             },
             codec: 
@@ -4850,7 +4878,7 @@ sse_encode_String(messageId, serializer);
             callFfi: (port_) {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(connectionId, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 172, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 173, port: port_);
             
             },
             codec: 
@@ -4875,7 +4903,7 @@ sse_encode_String(messageId, serializer);
             callFfi: (port_) {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(requestId, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 173, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 174, port: port_);
             
             },
             codec: 
@@ -4901,7 +4929,7 @@ sse_encode_String(messageId, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(connectionId, serializer);
 sse_encode_String(message, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 174, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 175, port: port_);
             
             },
             codec: 
@@ -4927,7 +4955,7 @@ sse_encode_String(message, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(requestId, serializer);
 sse_encode_box_autoadd_ws_saved_message(message, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 175, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 176, port: port_);
             
             },
             codec: 
@@ -5652,6 +5680,9 @@ return (raw as List<dynamic>).map(dco_decode_theme).toList(); }
 @protected List<UploadedFile> dco_decode_list_uploaded_file(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return (raw as List<dynamic>).map(dco_decode_uploaded_file).toList(); }
 
+@protected List<ValidationIssue> dco_decode_list_validation_issue(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return (raw as List<dynamic>).map(dco_decode_validation_issue).toList(); }
+
 @protected List<Workflow> dco_decode_list_workflow(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return (raw as List<dynamic>).map(dco_decode_workflow).toList(); }
 
@@ -5981,6 +6012,17 @@ updatedAt: dco_decode_opt_String(arr[4]),); }
 
 @protected BigInt dco_decode_usize(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return dcoDecodeU64(raw); }
+
+@protected ValidationIssue dco_decode_validation_issue(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+                return ValidationIssue(severity: dco_decode_validation_severity(arr[0]),
+stepId: dco_decode_opt_String(arr[1]),
+code: dco_decode_String(arr[2]),
+message: dco_decode_String(arr[3]),); }
+
+@protected ValidationSeverity dco_decode_validation_severity(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return ValidationSeverity.values[raw as int]; }
 
 @protected Workflow dco_decode_workflow(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 final arr = raw as List<dynamic>;
@@ -6871,6 +6913,14 @@ var len_ = sse_decode_i_32(deserializer);
         return ans_;
          }
 
+@protected List<ValidationIssue> sse_decode_list_validation_issue(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+        var len_ = sse_decode_i_32(deserializer);
+        var ans_ = <ValidationIssue>[];
+        for (var idx_ = 0; idx_ < len_; ++idx_) { ans_.add(sse_decode_validation_issue(deserializer)); }
+        return ans_;
+         }
+
 @protected List<Workflow> sse_decode_list_workflow(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 
         var len_ = sse_decode_i_32(deserializer);
@@ -7409,6 +7459,17 @@ return User(sub: var_sub, name: var_name, email: var_email, picture: var_picture
 
 @protected BigInt sse_decode_usize(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 return deserializer.buffer.getBigUint64(); }
+
+@protected ValidationIssue sse_decode_validation_issue(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_severity = sse_decode_validation_severity(deserializer);
+var var_stepId = sse_decode_opt_String(deserializer);
+var var_code = sse_decode_String(deserializer);
+var var_message = sse_decode_String(deserializer);
+return ValidationIssue(severity: var_severity, stepId: var_stepId, code: var_code, message: var_message); }
+
+@protected ValidationSeverity sse_decode_validation_severity(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return ValidationSeverity.values[inner]; }
 
 @protected Workflow sse_decode_workflow(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 var var_id = sse_decode_String(deserializer);
@@ -8174,6 +8235,10 @@ sse_encode_i_32(self.length, serializer);
 sse_encode_i_32(self.length, serializer);
         for (final item in self) { sse_encode_uploaded_file(item, serializer); } }
 
+@protected void sse_encode_list_validation_issue(List<ValidationIssue> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.length, serializer);
+        for (final item in self) { sse_encode_validation_issue(item, serializer); } }
+
 @protected void sse_encode_list_workflow(List<Workflow> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_i_32(self.length, serializer);
         for (final item in self) { sse_encode_workflow(item, serializer); } }
@@ -8643,6 +8708,16 @@ sse_encode_opt_String(self.updatedAt, serializer);
 
 @protected void sse_encode_usize(BigInt self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 serializer.buffer.putBigUint64(self); }
+
+@protected void sse_encode_validation_issue(ValidationIssue self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_validation_severity(self.severity, serializer);
+sse_encode_opt_String(self.stepId, serializer);
+sse_encode_String(self.code, serializer);
+sse_encode_String(self.message, serializer);
+ }
+
+@protected void sse_encode_validation_severity(ValidationSeverity self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
 
 @protected void sse_encode_workflow(Workflow self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_String(self.id, serializer);

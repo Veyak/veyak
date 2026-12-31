@@ -41,7 +41,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1515794357;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -907170545;
 
 // Section: executor
 
@@ -6860,6 +6860,47 @@ fn wire__veyak_models__user_default_impl(
         },
     )
 }
+fn wire__crate__api__workflows__validate_workflow_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "validate_workflow",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_workspaceid = <String>::sse_decode(&mut deserializer);
+            let api_workflowid = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, String>(
+                    (move || async move {
+                        let output_ok = crate::api::workflows::validate_workflow(
+                            api_workspaceid,
+                            api_workflowid,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__commands__ws_add_saved_message_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -7606,6 +7647,13 @@ const _: fn() = || {
         let _: Option<String> = User.email;
         let _: Option<String> = User.picture;
         let _: Option<String> = User.updated_at;
+    }
+    {
+        let ValidationIssue = None::<veyak_models::ValidationIssue>.unwrap();
+        let _: veyak_models::ValidationSeverity = ValidationIssue.severity;
+        let _: Option<String> = ValidationIssue.step_id;
+        let _: String = ValidationIssue.code;
+        let _: String = ValidationIssue.message;
     }
     {
         let Workflow = None::<veyak_models::Workflow>.unwrap();
@@ -9214,6 +9262,18 @@ impl SseDecode for Vec<veyak_models::UploadedFile> {
     }
 }
 
+impl SseDecode for Vec<veyak_models::ValidationIssue> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<veyak_models::ValidationIssue>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<veyak_models::Workflow> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -10130,6 +10190,34 @@ impl SseDecode for usize {
     }
 }
 
+impl SseDecode for veyak_models::ValidationIssue {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_severity = <veyak_models::ValidationSeverity>::sse_decode(deserializer);
+        let mut var_stepId = <Option<String>>::sse_decode(deserializer);
+        let mut var_code = <String>::sse_decode(deserializer);
+        let mut var_message = <String>::sse_decode(deserializer);
+        return veyak_models::ValidationIssue {
+            severity: var_severity,
+            step_id: var_stepId,
+            code: var_code,
+            message: var_message,
+        };
+    }
+}
+
+impl SseDecode for veyak_models::ValidationSeverity {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => veyak_models::ValidationSeverity::Error,
+            1 => veyak_models::ValidationSeverity::Warning,
+            _ => unreachable!("Invalid variant for ValidationSeverity: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for veyak_models::Workflow {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -10545,24 +10633,27 @@ fn pde_ffi_dispatcher_primary_impl(
         167 => wire__crate__api__commands__update_settings_impl(port, ptr, rust_vec_len, data_len),
         168 => wire__veyak_models__user_default_impl(port, ptr, rust_vec_len, data_len),
         169 => {
+            wire__crate__api__workflows__validate_workflow_impl(port, ptr, rust_vec_len, data_len)
+        }
+        170 => {
             wire__crate__api__commands__ws_add_saved_message_impl(port, ptr, rust_vec_len, data_len)
         }
-        170 => wire__crate__api__commands__ws_connect_impl(port, ptr, rust_vec_len, data_len),
-        171 => wire__crate__api__commands__ws_delete_saved_message_impl(
+        171 => wire__crate__api__commands__ws_connect_impl(port, ptr, rust_vec_len, data_len),
+        172 => wire__crate__api__commands__ws_delete_saved_message_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        172 => wire__crate__api__commands__ws_disconnect_impl(port, ptr, rust_vec_len, data_len),
-        173 => wire__crate__api__commands__ws_list_saved_messages_impl(
+        173 => wire__crate__api__commands__ws_disconnect_impl(port, ptr, rust_vec_len, data_len),
+        174 => wire__crate__api__commands__ws_list_saved_messages_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        174 => wire__crate__api__commands__ws_send_impl(port, ptr, rust_vec_len, data_len),
-        175 => wire__crate__api__commands__ws_update_saved_message_impl(
+        175 => wire__crate__api__commands__ws_send_impl(port, ptr, rust_vec_len, data_len),
+        176 => wire__crate__api__commands__ws_update_saved_message_impl(
             port,
             ptr,
             rust_vec_len,
@@ -12729,6 +12820,50 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<veyak_models::User>> for veyak
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::ValidationIssue> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.severity.into_into_dart().into_dart(),
+            self.0.step_id.into_into_dart().into_dart(),
+            self.0.code.into_into_dart().into_dart(),
+            self.0.message.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<veyak_models::ValidationIssue>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<veyak_models::ValidationIssue>>
+    for veyak_models::ValidationIssue
+{
+    fn into_into_dart(self) -> FrbWrapper<veyak_models::ValidationIssue> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::ValidationSeverity> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            veyak_models::ValidationSeverity::Error => 0.into_dart(),
+            veyak_models::ValidationSeverity::Warning => 1.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<veyak_models::ValidationSeverity>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<veyak_models::ValidationSeverity>>
+    for veyak_models::ValidationSeverity
+{
+    fn into_into_dart(self) -> FrbWrapper<veyak_models::ValidationSeverity> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<veyak_models::Workflow> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -14152,6 +14287,16 @@ impl SseEncode for Vec<veyak_models::UploadedFile> {
     }
 }
 
+impl SseEncode for Vec<veyak_models::ValidationIssue> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <veyak_models::ValidationIssue>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<veyak_models::Workflow> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -14896,6 +15041,32 @@ impl SseEncode for usize {
             .cursor
             .write_u64::<NativeEndian>(self as _)
             .unwrap();
+    }
+}
+
+impl SseEncode for veyak_models::ValidationIssue {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <veyak_models::ValidationSeverity>::sse_encode(self.severity, serializer);
+        <Option<String>>::sse_encode(self.step_id, serializer);
+        <String>::sse_encode(self.code, serializer);
+        <String>::sse_encode(self.message, serializer);
+    }
+}
+
+impl SseEncode for veyak_models::ValidationSeverity {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                veyak_models::ValidationSeverity::Error => 0,
+                veyak_models::ValidationSeverity::Warning => 1,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 
