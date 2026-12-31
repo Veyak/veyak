@@ -144,6 +144,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected ScriptLanguage dco_decode_box_autoadd_script_language(dynamic raw);
 
+@protected TeardownStatus dco_decode_box_autoadd_teardown_status(dynamic raw);
+
 @protected Theme dco_decode_box_autoadd_theme(dynamic raw);
 
 @protected ThemeDeepLinkDto dco_decode_box_autoadd_theme_deep_link_dto(dynamic raw);
@@ -350,6 +352,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected ScriptLanguage? dco_decode_opt_box_autoadd_script_language(dynamic raw);
 
+@protected TeardownStatus? dco_decode_opt_box_autoadd_teardown_status(dynamic raw);
+
 @protected Theme? dco_decode_opt_box_autoadd_theme(dynamic raw);
 
 @protected ThemeDeepLinkDto? dco_decode_opt_box_autoadd_theme_deep_link_dto(dynamic raw);
@@ -401,6 +405,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected StepExtraction dco_decode_step_extraction(dynamic raw);
 
 @protected StepRunResult dco_decode_step_run_result(dynamic raw);
+
+@protected TeardownStatus dco_decode_teardown_status(dynamic raw);
 
 @protected Theme dco_decode_theme(dynamic raw);
 
@@ -549,6 +555,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected RetryBackoff sse_decode_box_autoadd_retry_backoff(SseDeserializer deserializer);
 
 @protected ScriptLanguage sse_decode_box_autoadd_script_language(SseDeserializer deserializer);
+
+@protected TeardownStatus sse_decode_box_autoadd_teardown_status(SseDeserializer deserializer);
 
 @protected Theme sse_decode_box_autoadd_theme(SseDeserializer deserializer);
 
@@ -756,6 +764,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected ScriptLanguage? sse_decode_opt_box_autoadd_script_language(SseDeserializer deserializer);
 
+@protected TeardownStatus? sse_decode_opt_box_autoadd_teardown_status(SseDeserializer deserializer);
+
 @protected Theme? sse_decode_opt_box_autoadd_theme(SseDeserializer deserializer);
 
 @protected ThemeDeepLinkDto? sse_decode_opt_box_autoadd_theme_deep_link_dto(SseDeserializer deserializer);
@@ -807,6 +817,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected StepExtraction sse_decode_step_extraction(SseDeserializer deserializer);
 
 @protected StepRunResult sse_decode_step_run_result(SseDeserializer deserializer);
+
+@protected TeardownStatus sse_decode_teardown_status(SseDeserializer deserializer);
 
 @protected Theme sse_decode_theme(SseDeserializer deserializer);
 
@@ -955,6 +967,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected void sse_encode_box_autoadd_retry_backoff(RetryBackoff self, SseSerializer serializer);
 
 @protected void sse_encode_box_autoadd_script_language(ScriptLanguage self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_teardown_status(TeardownStatus self, SseSerializer serializer);
 
 @protected void sse_encode_box_autoadd_theme(Theme self, SseSerializer serializer);
 
@@ -1162,6 +1176,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 
 @protected void sse_encode_opt_box_autoadd_script_language(ScriptLanguage? self, SseSerializer serializer);
 
+@protected void sse_encode_opt_box_autoadd_teardown_status(TeardownStatus? self, SseSerializer serializer);
+
 @protected void sse_encode_opt_box_autoadd_theme(Theme? self, SseSerializer serializer);
 
 @protected void sse_encode_opt_box_autoadd_theme_deep_link_dto(ThemeDeepLinkDto? self, SseSerializer serializer);
@@ -1213,6 +1229,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_GrpcResponsePtr =>
 @protected void sse_encode_step_extraction(StepExtraction self, SseSerializer serializer);
 
 @protected void sse_encode_step_run_result(StepRunResult self, SseSerializer serializer);
+
+@protected void sse_encode_teardown_status(TeardownStatus self, SseSerializer serializer);
 
 @protected void sse_encode_theme(Theme self, SseSerializer serializer);
 

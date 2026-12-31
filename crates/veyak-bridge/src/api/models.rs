@@ -138,6 +138,8 @@ pub use veyak_models::StepAction;
 pub use veyak_models::StepExtraction;
 #[frb(mirror(StepRunResult))]
 pub use veyak_models::StepRunResult;
+#[frb(mirror(TeardownStatus))]
+pub use veyak_models::TeardownStatus;
 #[frb(mirror(Theme))]
 pub use veyak_models::Theme;
 #[frb(mirror(ThemeSyntax))]

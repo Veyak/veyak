@@ -56,6 +56,7 @@ class WorkflowStore extends ChangeNotifier {
         importScriptVars: true,
         failOnScriptTestFailure: true,
         inputs: const [],
+        teardown: const [],
         createdAt: now,
         updatedAt: now,
       ),
