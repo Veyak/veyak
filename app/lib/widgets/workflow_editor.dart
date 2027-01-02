@@ -2255,46 +2255,25 @@ String _stepName(Workflow workflow, String id) {
 }
 
 Future<StepAction?> _pickAction(BuildContext context, Workflow workflow) async {
-  StepAction? picked;
-  showStudioMenu(
+  return showStudioPicker<StepAction>(
     context,
-    [
-      StudioMenuItem(
-        label: 'Continue to next step',
-        icon: CupertinoIcons.arrow_right,
-        onTap: () => picked = const StepAction.continue_(),
+    title: 'Then…',
+    icon: CupertinoIcons.arrow_branch,
+    options: [
+      (const StepAction.continue_(), 'Continue to next step'),
+      (const StepAction.stop(), 'Stop (mark success)'),
+      (const StepAction.fail(), 'Fail workflow'),
+      (
+        StepAction.retry(
+            maxAttempts: 3,
+            delayMs: BigInt.from(1000),
+            backoff: RetryBackoff.exponential),
+        'Retry this step (×3, 1s, exponential)',
       ),
-      StudioMenuItem(
-        label: 'Stop (mark success)',
-        icon: CupertinoIcons.checkmark_circle,
-        onTap: () => picked = const StepAction.stop(),
-      ),
-      StudioMenuItem(
-        label: 'Fail workflow',
-        icon: CupertinoIcons.xmark_circle,
-        onTap: () => picked = const StepAction.fail(),
-      ),
-      StudioMenuItem(
-        label: 'Retry this step…',
-        icon: CupertinoIcons.arrow_clockwise,
-        onTap: () async {
-          // Menu items can't await; capture via a flag and prompt after.
-          picked = StepAction.retry(
-              maxAttempts: 3,
-              delayMs: BigInt.from(1000),
-              backoff: RetryBackoff.exponential);
-        },
-      ),
-      const StudioMenuItem.divider(),
       for (final s in workflow.steps)
-        StudioMenuItem(
-          label: 'Go to: ${s.name}',
-          icon: CupertinoIcons.arrow_turn_down_left,
-          onTap: () => picked = StepAction.goto(stepId: s.id),
-        ),
+        (StepAction.goto(stepId: s.id), 'Go to: ${s.name}'),
     ],
   );
-  return picked;
 }
 
 // ---------------------------------------------------------------------------
@@ -2352,20 +2331,16 @@ Future<Condition?> _promptCondition(BuildContext context,
   if (path.trim().isEmpty) {
     return allowClear ? const Condition(path: '', op: ConditionOp.exists) : null;
   }
-  ConditionOp? op;
-  showStudioMenu(
+  if (!context.mounted) return null;
+  final op = await showStudioPicker<ConditionOp>(
     context,
-    [
-      for (final o in ConditionOp.values)
-        StudioMenuItem(
-          label: o.name,
-          onTap: () => op = o,
-        ),
-    ],
+    title: 'Operator',
+    options: [for (final o in ConditionOp.values) (o, o.name)],
   );
   if (op == null) return null;
   String? value;
   if (_opsWithValue.contains(op)) {
+    if (!context.mounted) return null;
     value = await showStudioPrompt(
       context,
       title: 'Compare against',
@@ -2375,7 +2350,7 @@ Future<Condition?> _promptCondition(BuildContext context,
     );
     if (value == null) return null;
   }
-  return Condition(path: path.trim(), op: op!, value: value);
+  return Condition(path: path.trim(), op: op, value: value);
 }
 
 class _ConditionEditor extends StatelessWidget {
