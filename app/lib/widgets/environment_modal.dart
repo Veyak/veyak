@@ -98,7 +98,11 @@ class _EnvironmentModalState extends State<EnvironmentModal> {
                         tooltip: 'New environment',
                         onTap: () async {
                           final collectionId = ws.activeCollectionId;
-                          if (collectionId == null) return;
+                          if (collectionId == null) {
+                            ws.showError(
+                                'Select a collection first — environments live inside collections.');
+                            return;
+                          }
                           final name = await showStudioPrompt(
                             context,
                             title: 'New environment',
@@ -106,17 +110,13 @@ class _EnvironmentModalState extends State<EnvironmentModal> {
                             confirmLabel: 'Create',
                           );
                           if (name != null && name.trim().isNotEmpty) {
-                            await ws.createEnvironment(
+                            // Auto-select the environment just created (by
+                            // id — duplicate names can't mis-select).
+                            final newId = await ws.createEnvironment(
                                 collectionId, name.trim());
-                            // Auto-select the environment just created.
-                            final created = ws.environments
-                                .where((e) =>
-                                    e.environment.name == name.trim())
-                                .lastOrNull;
-                            if (created != null) {
+                            if (newId != null) {
                               setState(() {
-                                _selectedEnvId =
-                                    created.environment.id;
+                                _selectedEnvId = newId;
                                 _draft = null;
                                 _dirty = false;
                               });
@@ -241,23 +241,26 @@ class _EnvironmentModalState extends State<EnvironmentModal> {
                           ],
                         ),
                         const SizedBox(height: 8),
-                        // Column headers, matching KeyValueEditor.
+                        // Column headers, matching the row layout below
+                        // (toggle + key + value(flex 2) + two icon buttons).
                         Padding(
                           padding: const EdgeInsets.only(bottom: 4),
                           child: Row(
                             children: [
+                              const SizedBox(width: 48), // toggle + gap
                               Expanded(
                                 child: Text('KEY',
                                     style: t.sectionLabelStyle
                                         .copyWith(fontSize: 9.5)),
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: 6),
                               Expanded(
+                                flex: 2,
                                 child: Text('VALUE',
                                     style: t.sectionLabelStyle
                                         .copyWith(fontSize: 9.5)),
                               ),
-                              const SizedBox(width: 56),
+                              const SizedBox(width: 52), // eye + trash
                             ],
                           ),
                         ),

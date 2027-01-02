@@ -1038,7 +1038,11 @@ class VartaStore extends ChangeNotifier {
     if (tab == null) return;
     final req = tab.request;
     if (req is! RequestItem_GraphQL) return;
-    if (req.field0.url.trim().isEmpty) return;
+    if (req.field0.url.trim().isEmpty) {
+      error = 'Enter a GraphQL endpoint URL before loading the schema.';
+      _notify();
+      return;
+    }
 
     tab.graphqlSchemaLoading = true;
     tab.error = null;
@@ -1203,7 +1207,11 @@ class VartaStore extends ChangeNotifier {
       interpolateVariables(item.field0.url, workspaceStore.activeEnvMap),
       tab.grpcTlsEnabled,
     );
-    if (addr.isEmpty) return;
+    if (addr.isEmpty) {
+      error = 'Enter a gRPC server address before loading reflection.';
+      _notify();
+      return;
+    }
 
     tab.grpcReflectionLoading = true;
     tab.grpcServices = [];

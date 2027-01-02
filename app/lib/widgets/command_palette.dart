@@ -32,7 +32,24 @@ class CommandPaletteOverlay extends StatefulWidget {
 class _CommandPaletteOverlayState extends State<CommandPaletteOverlay> {
   final TextEditingController _search = TextEditingController();
   final FocusNode _focus = FocusNode();
+  final ScrollController _scroll = ScrollController();
   int _selected = 0;
+
+  /// Keep the keyboard-selected row visible while arrowing through a long
+  /// list.
+  void _scrollToSelected(int index, int total) {
+    if (!_scroll.hasClients || total == 0) return;
+    const rowHeight = 46.0; // tile height + padding
+    final top = index * rowHeight;
+    final bottom = top + rowHeight;
+    final viewTop = _scroll.offset;
+    final viewBottom = viewTop + _scroll.position.viewportDimension;
+    if (top < viewTop) {
+      _scroll.jumpTo(top);
+    } else if (bottom > viewBottom) {
+      _scroll.jumpTo(bottom - _scroll.position.viewportDimension);
+    }
+  }
 
   @override
   void initState() {
@@ -49,6 +66,7 @@ class _CommandPaletteOverlayState extends State<CommandPaletteOverlay> {
   void dispose() {
     _search.dispose();
     _focus.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -287,18 +305,18 @@ class _CommandPaletteOverlayState extends State<CommandPaletteOverlay> {
                               }
                               if (event.logicalKey ==
                                   LogicalKeyboardKey.arrowDown) {
-                                setState(() => _selected = (selected + 1)
-                                    .clamp(0, filtered.isEmpty
-                                        ? 0
-                                        : filtered.length - 1));
+                                final next = (selected + 1).clamp(0,
+                                    filtered.isEmpty ? 0 : filtered.length - 1);
+                                setState(() => _selected = next);
+                                _scrollToSelected(next, filtered.length);
                                 return KeyEventResult.handled;
                               }
                               if (event.logicalKey ==
                                   LogicalKeyboardKey.arrowUp) {
-                                setState(() => _selected = (selected - 1)
-                                    .clamp(0, filtered.isEmpty
-                                        ? 0
-                                        : filtered.length - 1));
+                                final next = (selected - 1).clamp(0,
+                                    filtered.isEmpty ? 0 : filtered.length - 1);
+                                setState(() => _selected = next);
+                                _scrollToSelected(next, filtered.length);
                                 return KeyEventResult.handled;
                               }
                               return KeyEventResult.ignored;
@@ -343,6 +361,7 @@ class _CommandPaletteOverlayState extends State<CommandPaletteOverlay> {
                             ),
                           )
                         : ListView.builder(
+                            controller: _scroll,
                             shrinkWrap: true,
                             padding: const EdgeInsets.all(6),
                             itemCount: filtered.length,
@@ -353,6 +372,11 @@ class _CommandPaletteOverlayState extends State<CommandPaletteOverlay> {
                                 entry: e,
                                 selected: isSel,
                                 onTap: e.run,
+                                onHover: () {
+                                  if (_selected != i) {
+                                    setState(() => _selected = i);
+                                  }
+                                },
                               );
                             },
                           ),
@@ -371,10 +395,12 @@ class _PaletteTile extends StatefulWidget {
   final _PaletteEntry entry;
   final bool selected;
   final VoidCallback onTap;
+  final VoidCallback? onHover;
   const _PaletteTile({
     required this.entry,
     required this.selected,
     required this.onTap,
+    this.onHover,
   });
 
   @override
@@ -390,7 +416,10 @@ class _PaletteTileState extends State<_PaletteTile> {
     final active = widget.selected || _hover;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
+      onEnter: (_) {
+        setState(() => _hover = true);
+        widget.onHover?.call();
+      },
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
         onTap: widget.onTap,

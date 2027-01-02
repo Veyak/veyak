@@ -582,9 +582,9 @@ class WorkspaceStore extends ChangeNotifier {
     }
   }
 
-  Future<void> createEnvironment(String collectionId, String name) async {
+  Future<String?> createEnvironment(String collectionId, String name) async {
     final trimmed = name.trim();
-    if (trimmed.isEmpty) return;
+    if (trimmed.isEmpty) return null;
     try {
       final created = await api.createEnvironment(
         workspaceid: activeWorkspaceId,
@@ -593,9 +593,11 @@ class WorkspaceStore extends ChangeNotifier {
       );
       await fetchEnvironments(collectionId);
       await setActiveEnvironment(created.id);
+      return created.id;
     } catch (e) {
       error = e.toString();
       notifyListeners();
+      return null;
     }
   }
 

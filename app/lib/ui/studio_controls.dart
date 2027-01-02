@@ -5,7 +5,8 @@ import 'package:cupertino_ui/cupertino_ui.dart'
         CupertinoAdaptiveTextSelectionToolbar,
         cupertinoDesktopTextSelectionHandleControls;
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
-import 'package:flutter/services.dart' show TextInputAction;
+import 'package:flutter/services.dart'
+    show KeyDownEvent, LogicalKeyboardKey, TextInputAction;
 import 'package:flutter/widgets.dart';
 
 import '../theme/studio_theme.dart';
@@ -955,15 +956,17 @@ void showStudioMenuAt(
   late OverlayEntry entry;
 
   entry = OverlayEntry(
-    builder: (context) => Stack(
-      children: [
-        Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onTap: () => entry.remove(),
-            onSecondaryTap: () => entry.remove(),
+    builder: (context) => EscDismiss(
+      onDismiss: () => entry.remove(),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: () => entry.remove(),
+              onSecondaryTap: () => entry.remove(),
+            ),
           ),
-        ),
         Positioned(
           left: left,
           top: top,
@@ -1020,7 +1023,8 @@ void showStudioMenuAt(
             ),
           ),
         ),
-      ],
+        ],
+      ),
     ),
   );
   overlay.insert(entry);
@@ -1284,13 +1288,16 @@ Future<String?> showStudioPrompt(
   }
 
   entry = OverlayEntry(
-    builder: (ctx) => _StudioPromptOverlay(
-      title: title,
-      hint: hint,
-      confirmLabel: confirmLabel,
-      controller: controller,
-      onSubmit: (v) => close(v),
-      onCancel: () => close(),
+    builder: (ctx) => EscDismiss(
+      onDismiss: () => close(),
+      child: _StudioPromptOverlay(
+        title: title,
+        hint: hint,
+        confirmLabel: confirmLabel,
+        controller: controller,
+        onSubmit: (v) => close(v),
+        onCancel: () => close(),
+      ),
     ),
   );
   Overlay.of(context).insert(entry);
@@ -1315,16 +1322,19 @@ Future<T?> showStudioOverlay<T>(
   }
 
   entry = OverlayEntry(
-    builder: (ctx) => Stack(
-      children: [
-        Positioned.fill(
-          child: GestureDetector(
-            onTap: () => close(),
-            child: Container(color: const Color(0x88000000)),
+    builder: (ctx) => EscDismiss(
+      onDismiss: () => close(),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              onTap: () => close(),
+              child: Container(color: const Color(0x88000000)),
+            ),
           ),
-        ),
-        Center(child: builder(ctx, close)),
-      ],
+          Center(child: builder(ctx, close)),
+        ],
+      ),
     ),
   );
   Overlay.of(context).insert(entry);
@@ -1514,6 +1524,30 @@ Future<bool> showStudioConfirm(
   );
   Overlay.of(context).insert(entry);
   return completer.future;
+}
+
+/// Wraps overlay content so Esc dismisses it. The autofocused Focus claims
+/// key events while the overlay is open (text fields don't consume Esc).
+class EscDismiss extends StatelessWidget {
+  final VoidCallback onDismiss;
+  final Widget child;
+  const EscDismiss({super.key, required this.onDismiss, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      autofocus: true,
+      onKeyEvent: (node, event) {
+        if (event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.escape) {
+          onDismiss();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: child,
+    );
+  }
 }
 
 /// Shows a centered modal list of options and resolves with the picked

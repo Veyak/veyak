@@ -1303,9 +1303,8 @@ class _WorkflowGraphState extends State<_WorkflowGraph> {
     if (box == null || !box.hasSize) return;
     final viewport = box.size;
     if (layout.width <= 0 || layout.height <= 0) return;
-    final scale = (viewport.width / (layout.width + 80))
-        .clamp(0.3, 1.0)
-        .clamp(0.3, 2.5);
+    final scale =
+        (viewport.width / (layout.width + 80)).clamp(0.3, 1.0);
     final tx = (viewport.width - layout.width * scale) / 2;
     final ty = (viewport.height - layout.height * scale) / 2;
     setState(() {

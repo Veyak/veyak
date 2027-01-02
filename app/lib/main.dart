@@ -394,11 +394,13 @@ class _StudioMainShellState extends State<StudioMainShell> {
               if (varta.isCodeSnippetOpen) const CodeSnippetModal(),
               if (varta.isNewReqSaveOpen) const NewRequestSaveModal(),
               if (update.showOverlay) const UpdaterOverlay(),
-              // Error toasts: store errors must never be silent.
+              // Error toasts: store errors must never be silent. When both
+              // stores error at once, stack them instead of overlapping.
               if (wsStore.error != null)
                 _ErrorToast(
                   message: wsStore.error!,
                   onDismiss: wsStore.clearError,
+                  bottomOffset: varta.error != null ? 64 : 16,
                 ),
               if (varta.error != null)
                 _ErrorToast(
@@ -417,7 +419,9 @@ class _StudioMainShellState extends State<StudioMainShell> {
 class _ErrorToast extends StatefulWidget {
   final String message;
   final VoidCallback onDismiss;
-  const _ErrorToast({required this.message, required this.onDismiss});
+  final double bottomOffset;
+  const _ErrorToast(
+      {required this.message, required this.onDismiss, this.bottomOffset = 16});
 
   @override
   State<_ErrorToast> createState() => _ErrorToastState();
@@ -452,7 +456,7 @@ class _ErrorToastState extends State<_ErrorToast> {
     final t = context.studio;
     return Positioned(
       right: 16,
-      bottom: 16,
+      bottom: widget.bottomOffset,
       child: Container(
         constraints: const BoxConstraints(maxWidth: 420),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
