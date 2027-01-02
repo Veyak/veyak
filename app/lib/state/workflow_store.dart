@@ -99,6 +99,12 @@ class WorkflowStore extends ChangeNotifier {
   }
 
   Future<void> open(String workspaceId, String workflowId) async {
+    // Clear state from any previously-open workflow so its run results
+    // never bleed into this one's view.
+    lastRun = null;
+    progress.clear();
+    validation = const [];
+    runs = const [];
     try {
       active = await api.getWorkflow(
           workspaceid: workspaceId, workflowid: workflowId);
@@ -177,6 +183,7 @@ class WorkflowStore extends ChangeNotifier {
     running = true;
     lastRun = null;
     error = null;
+    _cancelRequested = false;
     progress.clear();
     notifyListeners();
 
@@ -206,6 +213,11 @@ class WorkflowStore extends ChangeNotifier {
     switch (event) {
       case WorkflowRunEvent_RunStarted(:final runId):
         progress.runId = runId;
+        // A cancel pressed before the run registered applies now.
+        if (_cancelRequested) {
+          _cancelRequested = false;
+          api.cancelWorkflowRun(runid: runId).ignore();
+        }
       case WorkflowRunEvent_StepStarted(:final stepId, :final stepName):
         progress.currentStepId = stepId;
         progress.currentStepName = stepName;
@@ -227,16 +239,29 @@ class WorkflowStore extends ChangeNotifier {
   }
 
   /// Cancel the active run. Teardown steps still run; the final record
-  /// arrives via the stream.
+  /// arrives via the stream. When pressed before the run registers (the
+  /// brief window before RunStarted), the cancel is applied as soon as
+  /// the run id arrives.
   Future<void> cancelRun() async {
     final runId = progress.runId;
-    if (runId == null) return;
+    if (runId == null) {
+      if (running) _cancelRequested = true;
+      return;
+    }
     try {
       await api.cancelWorkflowRun(runid: runId);
     } catch (e) {
       error = e.toString();
       notifyListeners();
     }
+  }
+
+  bool _cancelRequested = false;
+
+  /// Clear the displayed error (dismiss button on the error strip).
+  void clearError() {
+    error = null;
+    notifyListeners();
   }
 
   /// Load a historical run into the results panel.
