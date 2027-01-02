@@ -36,6 +36,16 @@ jobs:
           channel: stable
           cache: true
 
+      # window_manager's native assets (cnativeapi) need GTK/X11 headers
+      # even for `flutter test` on Linux.
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt update
+          sudo apt install -y \
+            clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libstdc++-12-dev
+
       - name: Check Rust Formatting
         run: cargo fmt --check
 
