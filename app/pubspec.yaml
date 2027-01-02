@@ -11,14 +11,14 @@ dependencies:
     sdk: flutter
   flutter_rust_bridge: 2.13.0
   provider: ^6.1.2
-  window_manager: ^0.4.3
+  window_manager: ^0.7.2
   url_launcher: ^6.3.1
-  app_links: ^6.3.3
+  app_links: ^7.2.2
   file_picker: ^13.4.1
   path_provider: ^2.1.5
   freezed_annotation: ^3.1.0
   cupertino_ui: ^1.1.7
-  cupertino_icons: ^1.0.8
+  cupertino_icons: ^2.0.0
   yaml: ^3.1.2
 
 dev_dependencies:
@@ -26,7 +26,7 @@ dev_dependencies:
     sdk: flutter
   flutter_driver:
     sdk: flutter
-  flutter_lints: ^5.0.0
+  flutter_lints: ^6.0.0
   freezed: ^4.0.3
   build_runner: ^2.17.1
 

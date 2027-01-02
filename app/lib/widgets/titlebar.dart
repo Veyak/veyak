@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:provider/provider.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 import '../state/auth_store.dart';
 import '../state/settings_store.dart';
