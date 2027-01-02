@@ -212,18 +212,24 @@ class StudioTooltip extends StatefulWidget {
 
 class _StudioTooltipState extends State<StudioTooltip> {
   OverlayEntry? _entry;
+  bool _hovering = false;
 
   void _show() {
+    _hovering = true;
     // Defer overlay insertion to post-frame: hover events can arrive while
     // the tree is mid-layout (e.g. during a theme-preview rebuild), and
     // inserting an OverlayEntry then trips semantics assertions.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      // The cursor may have exited before this frame — never insert a
+      // tooltip for a widget that is no longer hovered (that orphaned the
+      // overlay: nothing would ever remove it).
+      if (!mounted || !_hovering) return;
       _showNow();
     });
   }
 
   void _showNow() {
+    if (_entry != null) return; // already showing
     final t = context.studio;
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
@@ -280,6 +286,7 @@ class _StudioTooltipState extends State<StudioTooltip> {
   }
 
   void _hide() {
+    _hovering = false;
     final entry = _entry;
     _entry = null;
     if (entry == null) return;
@@ -288,7 +295,8 @@ class _StudioTooltipState extends State<StudioTooltip> {
     // rebuild), and removing an OverlayEntry then trips the semantics
     // assertions (!semantics.parentDataDirty flood).
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      entry.remove();
+      // Guard against double-removal (dispose after _hide, or two exits).
+      if (entry.mounted) entry.remove();
     });
   }
 
