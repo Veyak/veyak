@@ -236,6 +236,116 @@ void main() {
     expect(find.text('Delete volume'), findsOneWidget);
     expect(find.textContaining('teardown ·'), findsOneWidget);
   });
+testWidgets('adding an on-status rule shows it in the inspector', (tester) async {
+  tester.view.physicalSize = const Size(1600, 1000);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+
+  final store = _FakeWorkflowStore()..active = _workflow();
+
+  await tester.pumpWidget(
+    CupertinoApp(
+      theme: StudioTheme.defaultDark.toCupertinoThemeData(),
+      home: MultiProvider(
+        providers: [
+          ChangeNotifierProvider<WorkflowStore>.value(value: store),
+          ChangeNotifierProvider<WorkspaceStore>.value(value: WorkspaceStore()),
+        ],
+        child: StudioThemeScope(
+          tokens: StudioTheme.defaultDark,
+          child: const Scaffold(body: WorkflowEditor()),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+
+  // Select the step node.
+  await tester.tap(find.text('Login'));
+  await tester.pump();
+
+  // Tap the ON STATUS section's add button.
+  expect(find.text('ON STATUS'), findsOneWidget);
+  final onStatusRow = find
+      .ancestor(of: find.text('ON STATUS'), matching: find.byType(Row))
+      .first;
+  await tester.tap(find.descendant(
+      of: onStatusRow, matching: find.byIcon(CupertinoIcons.add)));
+  await tester.pump();
+
+  // Enter the status code in the prompt and confirm.
+  await tester.enterText(find.byType(EditableText).last, '200');
+  await tester.tap(find.text('Next'));
+  await tester.pump();
+
+  // Pick the action from the picker.
+  await tester.tap(find.text('Stop (mark success)'));
+  await tester.pump();
+
+  // The rule appears in the inspector and on the store's workflow.
+  expect(find.textContaining('stop (success)'), findsWidgets);
+  expect(store.active!.steps[0].onStatus, hasLength(1));
+  expect(store.active!.steps[0].onStatus[0].status, 200);
+  expect(store.active!.steps[0].onStatus[0].action, isA<StepAction_Stop>());
+});
+
+testWidgets('adding a condition branch shows it in the inspector', (tester) async {
+  tester.view.physicalSize = const Size(1600, 1000);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+
+  final store = _FakeWorkflowStore()..active = _workflow();
+
+  await tester.pumpWidget(
+    CupertinoApp(
+      theme: StudioTheme.defaultDark.toCupertinoThemeData(),
+      home: MultiProvider(
+        providers: [
+          ChangeNotifierProvider<WorkflowStore>.value(value: store),
+          ChangeNotifierProvider<WorkspaceStore>.value(value: WorkspaceStore()),
+        ],
+        child: StudioThemeScope(
+          tokens: StudioTheme.defaultDark,
+          child: const Scaffold(body: WorkflowEditor()),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+
+  await tester.tap(find.text('Login'));
+  await tester.pump();
+
+  final conditionsRow = find
+      .ancestor(of: find.text('CONDITIONS'), matching: find.byType(Row))
+      .first;
+  await tester.tap(find.descendant(
+      of: conditionsRow, matching: find.byIcon(CupertinoIcons.add)));
+  await tester.pump();
+
+  // Path prompt.
+  await tester.enterText(find.byType(EditableText).last, 'body.status');
+  await tester.tap(find.text('Next'));
+  await tester.pump();
+
+  // Operator picker.
+  await tester.tap(find.text('eq'));
+  await tester.pump();
+
+  // Value prompt.
+  await tester.enterText(find.byType(EditableText).last, 'available');
+  await tester.tap(find.text('Done'));
+  await tester.pump();
+
+  // Action picker.
+  await tester.tap(find.text('Continue to next step'));
+  await tester.pump();
+
+  expect(find.textContaining('body.status = available'), findsWidgets);
+  expect(store.active!.steps[0].conditions, hasLength(1));
+  expect(store.active!.steps[0].conditions[0].when.op, ConditionOp.eq);
+});
+
 }
 
 class Scaffold extends StatelessWidget {
@@ -245,3 +355,16 @@ class Scaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) => body;
 }
+
+/// Store whose save applies locally (no Rust bridge in tests).
+class _FakeWorkflowStore extends WorkflowStore {
+  @override
+  Future<void> save(Workflow workflow) async {
+    active = workflow;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> refreshValidation() async {}
+}
+
