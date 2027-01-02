@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../state/settings_store.dart';
@@ -31,7 +32,27 @@ class CommandPaletteOverlay extends StatefulWidget {
 class _CommandPaletteOverlayState extends State<CommandPaletteOverlay> {
   final TextEditingController _search = TextEditingController();
   final FocusNode _focus = FocusNode();
+  final ScrollController _scroll = ScrollController();
   int _selected = 0;
+
+  /// Keep the keyboard-selected row visible while arrowing through a long
+  /// list. Rows with subtitles are taller, so measure per-row.
+  void _scrollToSelected(int index, List<_PaletteEntry> entries) {
+    if (!_scroll.hasClients || entries.isEmpty) return;
+    double rowHeight(_PaletteEntry e) => e.subtitle != null ? 50.0 : 34.0;
+    var top = 0.0;
+    for (var i = 0; i < index && i < entries.length; i++) {
+      top += rowHeight(entries[i]);
+    }
+    final bottom = top + rowHeight(entries[index]);
+    final viewTop = _scroll.offset;
+    final viewBottom = viewTop + _scroll.position.viewportDimension;
+    if (top < viewTop) {
+      _scroll.jumpTo(top);
+    } else if (bottom > viewBottom) {
+      _scroll.jumpTo(bottom - _scroll.position.viewportDimension);
+    }
+  }
 
   @override
   void initState() {
@@ -48,6 +69,7 @@ class _CommandPaletteOverlayState extends State<CommandPaletteOverlay> {
   void dispose() {
     _search.dispose();
     _focus.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -277,23 +299,49 @@ class _CommandPaletteOverlayState extends State<CommandPaletteOverlay> {
                             size: 15, color: t.textMuted),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: EditableText(
-                            controller: _search,
-                            focusNode: _focus,
-                            autofocus: true,
-                            style: TextStyle(
-                              color: t.textPrimary,
-                              fontSize: 14,
-                            ),
-                            cursorColor: t.primary,
-                            backgroundCursorColor: t.textMuted,
-                            selectionColor: t.primary.withAlpha(70),
-                            maxLines: 1,
-                            onSubmitted: (_) {
-                              if (filtered.isNotEmpty) {
-                                filtered[selected].run();
+                          child: Focus(
+                            // Arrow keys navigate the result list instead of
+                            // moving the text cursor.
+                            onKeyEvent: (node, event) {
+                              if (event is! KeyDownEvent) {
+                                return KeyEventResult.ignored;
                               }
+                              if (event.logicalKey ==
+                                  LogicalKeyboardKey.arrowDown) {
+                                final next = (selected + 1).clamp(0,
+                                    filtered.isEmpty ? 0 : filtered.length - 1);
+                                setState(() => _selected = next);
+                                _scrollToSelected(next, filtered);
+                                return KeyEventResult.handled;
+                              }
+                              if (event.logicalKey ==
+                                  LogicalKeyboardKey.arrowUp) {
+                                final next = (selected - 1).clamp(0,
+                                    filtered.isEmpty ? 0 : filtered.length - 1);
+                                setState(() => _selected = next);
+                                _scrollToSelected(next, filtered);
+                                return KeyEventResult.handled;
+                              }
+                              return KeyEventResult.ignored;
                             },
+                            child: EditableText(
+                              controller: _search,
+                              focusNode: _focus,
+                              autofocus: true,
+                              style: TextStyle(
+                                color: t.textPrimary,
+                                fontSize: 14,
+                              ),
+                              cursorColor: t.primary,
+                              backgroundCursorColor: t.textMuted,
+                              selectionColor: t.primary.withAlpha(70),
+                              maxLines: 1,
+                              onSubmitted: (_) {
+                                if (filtered.isNotEmpty) {
+                                  filtered[selected].run();
+                                }
+                              },
+                            ),
                           ),
                         ),
                         if (_search.text.isEmpty)
@@ -316,6 +364,7 @@ class _CommandPaletteOverlayState extends State<CommandPaletteOverlay> {
                             ),
                           )
                         : ListView.builder(
+                            controller: _scroll,
                             shrinkWrap: true,
                             padding: const EdgeInsets.all(6),
                             itemCount: filtered.length,
@@ -326,6 +375,11 @@ class _CommandPaletteOverlayState extends State<CommandPaletteOverlay> {
                                 entry: e,
                                 selected: isSel,
                                 onTap: e.run,
+                                onHover: () {
+                                  if (_selected != i) {
+                                    setState(() => _selected = i);
+                                  }
+                                },
                               );
                             },
                           ),
@@ -344,10 +398,12 @@ class _PaletteTile extends StatefulWidget {
   final _PaletteEntry entry;
   final bool selected;
   final VoidCallback onTap;
+  final VoidCallback? onHover;
   const _PaletteTile({
     required this.entry,
     required this.selected,
     required this.onTap,
+    this.onHover,
   });
 
   @override
@@ -363,7 +419,10 @@ class _PaletteTileState extends State<_PaletteTile> {
     final active = widget.selected || _hover;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
+      onEnter: (_) {
+        setState(() => _hover = true);
+        widget.onHover?.call();
+      },
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
         onTap: widget.onTap,

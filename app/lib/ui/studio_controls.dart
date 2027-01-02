@@ -5,7 +5,8 @@ import 'package:cupertino_ui/cupertino_ui.dart'
         CupertinoAdaptiveTextSelectionToolbar,
         cupertinoDesktopTextSelectionHandleControls;
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
-import 'package:flutter/services.dart' show TextInputAction;
+import 'package:flutter/services.dart'
+    show KeyDownEvent, LogicalKeyboardKey, TextInputAction;
 import 'package:flutter/widgets.dart';
 
 import '../theme/studio_theme.dart';
@@ -1441,14 +1442,16 @@ Future<bool> showStudioConfirm(
   entry = OverlayEntry(
     builder: (ctx) {
       final t = ctx.studio;
-      return Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              onTap: () => close(false),
-              child: Container(color: const Color(0xB3000000)),
+      return EscDismiss(
+        onDismiss: () => close(false),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                onTap: () => close(false),
+                child: Container(color: const Color(0xB3000000)),
+              ),
             ),
-          ),
           Center(
             child: Container(
               width: 380,
@@ -1505,12 +1508,59 @@ Future<bool> showStudioConfirm(
               ),
             ),
           ),
-        ],
+          ],
+        ),
       );
     },
   );
   Overlay.of(context).insert(entry);
   return completer.future;
+}
+
+/// Wraps overlay content so Esc dismisses it. The overlay lives in the root
+/// Overlay (outside the shell's focus tree), so the wrapper must explicitly
+/// claim focus — autofocus alone loses to the shell's focused node.
+class EscDismiss extends StatefulWidget {
+  final VoidCallback onDismiss;
+  final Widget child;
+  const EscDismiss({super.key, required this.onDismiss, required this.child});
+
+  @override
+  State<EscDismiss> createState() => _EscDismissState();
+}
+
+class _EscDismissState extends State<EscDismiss> {
+  final FocusNode _node = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _node.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      focusNode: _node,
+      onKeyEvent: (node, event) {
+        if (event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.escape) {
+          widget.onDismiss();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: widget.child,
+    );
+  }
 }
 
 /// Shows a centered modal list of options and resolves with the picked
@@ -1533,14 +1583,16 @@ Future<T?> showStudioPicker<T>(
   entry = OverlayEntry(
     builder: (ctx) {
       final t = ctx.studio;
-      return Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              onTap: () => close(),
-              child: Container(color: const Color(0xB3000000)),
+      return EscDismiss(
+        onDismiss: () => close(),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                onTap: () => close(),
+                child: Container(color: const Color(0xB3000000)),
+              ),
             ),
-          ),
           Center(
             child: Container(
               width: 380,
@@ -1587,7 +1639,8 @@ Future<T?> showStudioPicker<T>(
               ),
             ),
           ),
-        ],
+          ],
+        ),
       );
     },
   );
