@@ -33,7 +33,11 @@ class _StudioSidebarState extends State<StudioSidebar> {
     if (!settings.isSidebarOpen) return const SizedBox.shrink();
 
     if (workflows.sidebarMode == SidebarMode.workflows) {
-      workflows.ensureLoaded(ws.activeWorkspaceId);
+      // Deferred: ensureLoaded can synchronously notify on the error path,
+      // which is illegal during build.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        workflows.ensureLoaded(ws.activeWorkspaceId);
+      });
     }
 
     return Row(
@@ -113,7 +117,11 @@ class _StudioSidebarState extends State<StudioSidebar> {
                   iconColor: t.success,
                   onTap: () async {
                     final collectionId = ws.activeCollectionId;
-                    if (collectionId == null) return;
+                    if (collectionId == null) {
+                      ws.showError(
+                          'Select a collection first — requests live inside collections.');
+                      return;
+                    }
                     final created = await ws.createRequest(
                         collectionId, null, 'Untitled request', 'http');
                     if (created != null) varta.openRequest(created);
@@ -484,27 +492,35 @@ class _RootDropZoneState extends State<_RootDropZone> {
           newSortOrder: 0,
         );
       },
-      builder: (context, candidates, _) => Container(
-        height: 30,
-        margin: const EdgeInsets.only(top: 4),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(7),
-          border: Border.all(
-            color: _active ? t.primary : t.borderMuted,
-          ),
-          color: _active ? t.primary.withAlpha(16) : null,
-        ),
-        child: Center(
-          child: Text(
-            'Drop here to move to root',
-            style: TextStyle(
-              color: _active ? t.primary : t.textMuted,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
+      builder: (context, candidates, _) {
+        // The zone is only visible while a drag hovers it — a permanent
+        // "drop here" strip is noise for a drag-only affordance.
+        final hovering = candidates.isNotEmpty || _active;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          height: hovering ? 30 : 0,
+          margin: EdgeInsets.only(top: hovering ? 4 : 0),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(7),
+            border: Border.all(
+              color: _active ? t.primary : t.borderMuted,
             ),
+            color: _active ? t.primary.withAlpha(16) : null,
           ),
-        ),
-      ),
+          child: hovering
+              ? Center(
+                  child: Text(
+                    'Drop here to move to root',
+                    style: TextStyle(
+                      color: _active ? t.primary : t.textMuted,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                )
+              : null,
+        );
+      },
     );
   }
 }
@@ -618,7 +634,7 @@ class _FolderRowState extends State<_FolderRow> {
     );
   }
 
-  Widget _folderContent(dynamic t, WorkspaceStore ws, VartaStore varta) {
+  Widget _folderContent(StudioTheme t, WorkspaceStore ws, VartaStore varta) {
     final folder = widget.node.folder;
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
@@ -810,7 +826,7 @@ class _RequestTileState extends State<_RequestTile> {
   }
 
   Widget _buildTile(
-    dynamic t,
+    StudioTheme t,
     VartaStore varta,
     WorkspaceStore ws,
     RequestItem req,

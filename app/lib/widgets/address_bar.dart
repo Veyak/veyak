@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../bridge/models.dart';
@@ -399,7 +400,10 @@ class _UrlFieldState extends State<_UrlField> {
     _hideSuggestions();
   }
 
+  List<String> _currentMatches = const [];
+
   void _showSuggestions(List<String> matches) {
+    _currentMatches = matches;
     _hideSuggestions();
     final box = context.findRenderObject() as RenderBox?;
     if (box == null) return;
@@ -441,6 +445,7 @@ class _UrlFieldState extends State<_UrlField> {
   }
 
   void _hideSuggestions() {
+    _currentMatches = const [];
     _suggestions?.remove();
     _suggestions = null;
   }
@@ -460,19 +465,38 @@ class _UrlFieldState extends State<_UrlField> {
       ),
       child: Stack(
         children: [
-          EditableText(
-            controller: widget.controller,
-            focusNode: _focus,
-            style: style,
-            cursorColor: t.primary,
-            backgroundCursorColor: t.textMuted,
-            selectionColor: t.primary.withAlpha(70),
-            maxLines: 1,
-            onChanged: (v) {
-              widget.onChanged(v);
-              _refreshSuggestions();
+          Focus(
+            onKeyEvent: (node, event) {
+              if (event is! KeyDownEvent || _currentMatches.isEmpty) {
+                return KeyEventResult.ignored;
+              }
+              if (event.logicalKey == LogicalKeyboardKey.enter ||
+                  event.logicalKey == LogicalKeyboardKey.tab) {
+                // Suggestions open: Enter/Tab completes the variable
+                // instead of sending the request.
+                _insertVariable(_currentMatches.first);
+                return KeyEventResult.handled;
+              }
+              if (event.logicalKey == LogicalKeyboardKey.escape) {
+                _hideSuggestions();
+                return KeyEventResult.handled;
+              }
+              return KeyEventResult.ignored;
             },
-            onSubmitted: widget.onSubmitted,
+            child: EditableText(
+              controller: widget.controller,
+              focusNode: _focus,
+              style: style,
+              cursorColor: t.primary,
+              backgroundCursorColor: t.textMuted,
+              selectionColor: t.primary.withAlpha(70),
+              maxLines: 1,
+              onChanged: (v) {
+                widget.onChanged(v);
+                _refreshSuggestions();
+              },
+              onSubmitted: widget.onSubmitted,
+            ),
           ),
           if (widget.controller.text.isEmpty)
             IgnorePointer(

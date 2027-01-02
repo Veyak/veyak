@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -227,6 +229,18 @@ class _ExportModalState extends State<ExportModal> {
   String? _error;
   bool _copied = false;
 
+  String _exportFileName() {
+    final varta = context.read<VartaStore>();
+    final target = varta.exportModalTarget;
+    final ext = _format == ExportFormat.postman ? 'postman.json' : 'json';
+    final base = switch (target?.kind) {
+      ExportTargetKind.collection => 'collection',
+      ExportTargetKind.environment => 'environment',
+      _ => 'workspace',
+    };
+    return 'veyak-$base-$ext';
+  }
+
   Future<void> _run() async {
     final ws = context.read<WorkspaceStore>();
     final varta = context.read<VartaStore>();
@@ -276,7 +290,7 @@ class _ExportModalState extends State<ExportModal> {
           onPressed: () => varta.closeExportModal(),
         ),
         const SizedBox(width: 8),
-        if (_output != null)
+        if (_output != null) ...[
           StudioButton(
             label: _copied ? 'Copied!' : 'Copy to clipboard',
             icon: CupertinoIcons.doc_on_clipboard,
@@ -286,8 +300,22 @@ class _ExportModalState extends State<ExportModal> {
               await Clipboard.setData(ClipboardData(text: _output!));
               setState(() => _copied = true);
             },
-          )
-        else
+          ),
+          const SizedBox(width: 8),
+          StudioButton(
+            label: 'Save to file…',
+            icon: CupertinoIcons.tray_arrow_down,
+            kind: StudioButtonKind.ghost,
+            compact: true,
+            onPressed: () async {
+              await FilePicker.saveFile(
+                dialogTitle: 'Export',
+                fileName: _exportFileName(),
+                bytes: Uint8List.fromList(utf8.encode(_output!)),
+              );
+            },
+          ),
+        ] else
           StudioButton(
             label: 'Generate',
             kind: StudioButtonKind.primary,

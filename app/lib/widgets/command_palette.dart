@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../state/settings_store.dart';
@@ -155,7 +156,7 @@ class _CommandPaletteOverlayState extends State<CommandPaletteOverlay> {
       ),
       _PaletteEntry(
         title: 'Import collection',
-        icon: CupertinoIcons.square_arrow_down_on_square,
+        icon: CupertinoIcons.tray_arrow_down,
         run: () {
           close();
           varta.openImportModal();
@@ -277,23 +278,49 @@ class _CommandPaletteOverlayState extends State<CommandPaletteOverlay> {
                             size: 15, color: t.textMuted),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: EditableText(
-                            controller: _search,
-                            focusNode: _focus,
-                            autofocus: true,
-                            style: TextStyle(
-                              color: t.textPrimary,
-                              fontSize: 14,
-                            ),
-                            cursorColor: t.primary,
-                            backgroundCursorColor: t.textMuted,
-                            selectionColor: t.primary.withAlpha(70),
-                            maxLines: 1,
-                            onSubmitted: (_) {
-                              if (filtered.isNotEmpty) {
-                                filtered[selected].run();
+                          child: Focus(
+                            // Arrow keys navigate the result list instead of
+                            // moving the text cursor.
+                            onKeyEvent: (node, event) {
+                              if (event is! KeyDownEvent) {
+                                return KeyEventResult.ignored;
                               }
+                              if (event.logicalKey ==
+                                  LogicalKeyboardKey.arrowDown) {
+                                setState(() => _selected = (selected + 1)
+                                    .clamp(0, filtered.isEmpty
+                                        ? 0
+                                        : filtered.length - 1));
+                                return KeyEventResult.handled;
+                              }
+                              if (event.logicalKey ==
+                                  LogicalKeyboardKey.arrowUp) {
+                                setState(() => _selected = (selected - 1)
+                                    .clamp(0, filtered.isEmpty
+                                        ? 0
+                                        : filtered.length - 1));
+                                return KeyEventResult.handled;
+                              }
+                              return KeyEventResult.ignored;
                             },
+                            child: EditableText(
+                              controller: _search,
+                              focusNode: _focus,
+                              autofocus: true,
+                              style: TextStyle(
+                                color: t.textPrimary,
+                                fontSize: 14,
+                              ),
+                              cursorColor: t.primary,
+                              backgroundCursorColor: t.textMuted,
+                              selectionColor: t.primary.withAlpha(70),
+                              maxLines: 1,
+                              onSubmitted: (_) {
+                                if (filtered.isNotEmpty) {
+                                  filtered[selected].run();
+                                }
+                              },
+                            ),
                           ),
                         ),
                         if (_search.text.isEmpty)

@@ -112,7 +112,18 @@ class _GlobalHistoryTileState extends State<_GlobalHistoryTile> {
                   if (_hover) ...[
                     const SizedBox(width: 6),
                     GestureDetector(
-                      onTap: () => varta.deleteHistoryEntry(entry.id),
+                      onTap: () async {
+                        // Deleting a history entry is permanent — confirm.
+                        final ok = await showStudioConfirm(
+                          context,
+                          title: 'Delete history entry?',
+                          message:
+                              'This removes the entry permanently.',
+                          confirmLabel: 'Delete',
+                          destructive: true,
+                        );
+                        if (ok) varta.deleteHistoryEntry(entry.id);
+                      },
                       child: Icon(CupertinoIcons.trash,
                           size: 12, color: t.error),
                     ),

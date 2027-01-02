@@ -190,7 +190,7 @@ class _CollectionIoButtons extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         StudioIconButton(
-          icon: CupertinoIcons.square_arrow_down,
+          icon: CupertinoIcons.tray_arrow_down,
           tooltip: 'Import into collection',
           onTap: activeId == null
               ? null

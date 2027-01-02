@@ -35,6 +35,18 @@ class WorkspaceStore extends ChangeNotifier {
   bool isLoadingTree = false;
   String? error;
 
+  /// Clear the displayed error (toast dismiss).
+  void clearError() {
+    error = null;
+    notifyListeners();
+  }
+
+  /// Surface a user-facing message as an error toast.
+  void showError(String message) {
+    error = message;
+    notifyListeners();
+  }
+
   Theme? get effectiveTheme => previewedTheme ?? activeTheme;
 
   EnvironmentWithVariables? get activeEnvironment {

@@ -46,7 +46,21 @@ class _EnvironmentModalState extends State<EnvironmentModal> {
       title: 'Environments',
       width: 720,
       height: 520,
-      onClose: () => varta.closeEnvEditor(),
+      onClose: () async {
+        // Guard unsaved variable edits against backdrop-tap/X.
+        if (_dirty) {
+          final discard = await showStudioConfirm(
+            context,
+            title: 'Discard unsaved variables?',
+            message:
+                'You have unsaved variable changes that will be lost.',
+            confirmLabel: 'Discard changes',
+            destructive: true,
+          );
+          if (!discard) return;
+        }
+        varta.closeEnvEditor();
+      },
       actions: [
         if (_dirty && selected != null)
           StudioButton(
@@ -94,6 +108,19 @@ class _EnvironmentModalState extends State<EnvironmentModal> {
                           if (name != null && name.trim().isNotEmpty) {
                             await ws.createEnvironment(
                                 collectionId, name.trim());
+                            // Auto-select the environment just created.
+                            final created = ws.environments
+                                .where((e) =>
+                                    e.environment.name == name.trim())
+                                .lastOrNull;
+                            if (created != null) {
+                              setState(() {
+                                _selectedEnvId =
+                                    created.environment.id;
+                                _draft = null;
+                                _dirty = false;
+                              });
+                            }
                           }
                         },
                       ),
@@ -214,6 +241,26 @@ class _EnvironmentModalState extends State<EnvironmentModal> {
                           ],
                         ),
                         const SizedBox(height: 8),
+                        // Column headers, matching KeyValueEditor.
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text('KEY',
+                                    style: t.sectionLabelStyle
+                                        .copyWith(fontSize: 9.5)),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text('VALUE',
+                                    style: t.sectionLabelStyle
+                                        .copyWith(fontSize: 9.5)),
+                              ),
+                              const SizedBox(width: 56),
+                            ],
+                          ),
+                        ),
                         Expanded(
                           child: ListView(
                             children: [

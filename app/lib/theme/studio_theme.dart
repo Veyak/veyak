@@ -146,7 +146,7 @@ class StudioTheme {
     borderMuted: Color(0xFF1A1E29),
     textPrimary: Color(0xFFE8ECF4),
     textSecondary: Color(0xFF9AA3B5),
-    textMuted: Color(0xFF5D6577),
+    textMuted: Color(0xFF7A8296),
     primary: Color(0xFF6366F1),
     primaryHover: Color(0xFF818CF8),
     secondary: Color(0xFF22D3EE),

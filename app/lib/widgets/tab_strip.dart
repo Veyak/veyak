@@ -35,7 +35,21 @@ class StudioTabStrip extends StatelessWidget {
                     tab: tab,
                     active: tab.id == varta.activeTabId,
                     onTap: () => varta.setActiveTab(tab.id),
-                    onClose: () => varta.closeTab(tab.id),
+                    onClose: () async {
+                      // Guard unsaved work: a dirty tab asks before closing.
+                      if (tab.isDirty) {
+                        final discard = await showStudioConfirm(
+                          context,
+                          title: 'Close unsaved request?',
+                          message:
+                              '"${requestName(tab.request)}" has unsaved changes that will be lost.',
+                          confirmLabel: 'Discard changes',
+                          destructive: true,
+                        );
+                        if (!discard) return;
+                      }
+                      varta.closeTab(tab.id);
+                    },
                   ),
               ],
             ),

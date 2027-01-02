@@ -1118,7 +1118,10 @@ class StudioModal extends StatelessWidget {
           child: Container(
             width: width,
             height: height,
-            constraints: const BoxConstraints(maxHeight: 640),
+            // Clamp to the window: a fixed 640px cap clips on small windows.
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height - 32,
+            ),
             decoration: BoxDecoration(
               color: t.panel,
               borderRadius: BorderRadius.circular(t.radiusLg),

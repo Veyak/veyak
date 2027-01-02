@@ -263,7 +263,23 @@ class _StudioMainShellState extends State<StudioMainShell> {
         const SingleActivator(LogicalKeyboardKey.keyT, control: true): () =>
             _onCtrlT(varta),
         const SingleActivator(LogicalKeyboardKey.keyW, control: true): () {
-          if (varta.activeTabId != null) varta.closeTab(varta.activeTabId!);
+          final tab = varta.activeTab;
+          if (tab == null) return;
+          // Guard unsaved work, same as the tab's close button.
+          if (tab.isDirty) {
+            showStudioConfirm(
+              context,
+              title: 'Close unsaved request?',
+              message:
+                  '"${requestName(tab.request)}" has unsaved changes that will be lost.',
+              confirmLabel: 'Discard changes',
+              destructive: true,
+            ).then((discard) {
+              if (discard) varta.closeTab(tab.id);
+            });
+          } else {
+            varta.closeTab(tab.id);
+          }
         },
         const SingleActivator(LogicalKeyboardKey.keyS, control: true): () =>
             varta.saveActiveRequest(),
@@ -278,6 +294,33 @@ class _StudioMainShellState extends State<StudioMainShell> {
         const SingleActivator(LogicalKeyboardKey.keyT,
                 control: true, alt: true):
             () => varta.openThemePicker(),
+        // Esc closes the topmost overlay, as documented in Settings →
+        // Shortcuts.
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (varta.isCommandPaletteOpen) {
+            varta.toggleCommandPalette(false);
+          } else if (varta.isEnvEditorOpen) {
+            varta.closeEnvEditor();
+          } else if (settings.isSettingsOpen) {
+            settings.closeSettings();
+          } else if (varta.isThemePickerOpen) {
+            varta.closeThemePicker();
+          } else if (wsStore.isInstallThemeModalOpen) {
+            wsStore.closeInstallThemeModal();
+          } else if (varta.isImportModalOpen) {
+            varta.closeImportModal();
+          } else if (varta.isExportModalOpen) {
+            varta.closeExportModal();
+          } else if (varta.isCodeSnippetOpen) {
+            varta.closeCodeSnippetModal();
+          } else if (varta.isNewReqSaveOpen) {
+            varta.closeNewReqSaveModal();
+          } else if (varta.isHistoryOpen) {
+            varta.toggleHistory(false);
+          } else if (_graphqlDocsOpen) {
+            setState(() => _graphqlDocsOpen = false);
+          }
+        },
       },
       child: Focus(
         autofocus: true,
@@ -351,8 +394,94 @@ class _StudioMainShellState extends State<StudioMainShell> {
               if (varta.isCodeSnippetOpen) const CodeSnippetModal(),
               if (varta.isNewReqSaveOpen) const NewRequestSaveModal(),
               if (update.showOverlay) const UpdaterOverlay(),
+              // Error toasts: store errors must never be silent.
+              if (wsStore.error != null)
+                _ErrorToast(
+                  message: wsStore.error!,
+                  onDismiss: wsStore.clearError,
+                ),
+              if (varta.error != null)
+                _ErrorToast(
+                  message: varta.error!,
+                  onDismiss: varta.clearError,
+                ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A bottom-right error toast that auto-dismisses after 6 seconds.
+class _ErrorToast extends StatefulWidget {
+  final String message;
+  final VoidCallback onDismiss;
+  const _ErrorToast({required this.message, required this.onDismiss});
+
+  @override
+  State<_ErrorToast> createState() => _ErrorToastState();
+}
+
+class _ErrorToastState extends State<_ErrorToast> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(const Duration(seconds: 6), widget.onDismiss);
+  }
+
+  @override
+  void didUpdateWidget(_ErrorToast old) {
+    super.didUpdateWidget(old);
+    if (old.message != widget.message) {
+      _timer?.cancel();
+      _timer = Timer(const Duration(seconds: 6), widget.onDismiss);
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.studio;
+    return Positioned(
+      right: 16,
+      bottom: 16,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 420),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: t.panelRaised,
+          borderRadius: BorderRadius.circular(t.radiusMd),
+          border: Border.all(color: t.error.withValues(alpha: 0.5)),
+          boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 24)],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(CupertinoIcons.exclamationmark_circle_fill,
+                size: 15, color: t.error),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                widget.message,
+                style: TextStyle(color: t.textPrimary, fontSize: 12),
+              ),
+            ),
+            const SizedBox(width: 8),
+            StudioIconButton(
+              icon: CupertinoIcons.xmark,
+              tooltip: 'Dismiss',
+              size: 22,
+              onTap: widget.onDismiss,
+            ),
+          ],
         ),
       ),
     );

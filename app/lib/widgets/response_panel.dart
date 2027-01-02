@@ -340,7 +340,7 @@ class _BodyViewState extends State<_BodyView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Toolbar: pretty/raw, wrap, copy
+        // Toolbar: pretty/raw, copy
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           child: Row(

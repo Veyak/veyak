@@ -128,6 +128,15 @@ class RequestTabState {
 }
 
 class VartaStore extends ChangeNotifier {
+  /// Store-level error, shown as a toast in the main shell.
+  String? error;
+
+  /// Clear the displayed error (toast dismiss).
+  void clearError() {
+    error = null;
+    _notify();
+  }
+
   final WorkspaceStore workspaceStore;
 
   List<RequestTabState> tabs = [];
@@ -1299,7 +1308,11 @@ class VartaStore extends ChangeNotifier {
     final item = tab.request;
     if (item is! RequestItem_Grpc) return;
     final g = item.field0;
-    if (g.url.trim().isEmpty || g.service.isEmpty || g.method.isEmpty) return;
+    if (g.url.trim().isEmpty || g.service.isEmpty || g.method.isEmpty) {
+      error = 'gRPC invoke needs a URL, a service, and a method.';
+      _notify();
+      return;
+    }
 
     final isStreaming = g.methodType != GrpcMethodType.unary;
     tab.grpcCallStatus =

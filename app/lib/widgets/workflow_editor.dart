@@ -1291,6 +1291,28 @@ class _WorkflowGraphState extends State<_WorkflowGraph> {
   void initState() {
     super.initState();
     _positions = _fromModel(widget.workflow.layout);
+    // Fit the graph into the viewport on first show.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fitToView());
+  }
+
+  /// Scale and center the graph so the whole flow is visible on open.
+  void _fitToView() {
+    if (!mounted) return;
+    final layout = _computeLayout(widget.workflow);
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final viewport = box.size;
+    if (layout.width <= 0 || layout.height <= 0) return;
+    final scale = (viewport.width / (layout.width + 80))
+        .clamp(0.3, 1.0)
+        .clamp(0.3, 2.5);
+    final tx = (viewport.width - layout.width * scale) / 2;
+    final ty = (viewport.height - layout.height * scale) / 2;
+    setState(() {
+      _viewController.value = Matrix4.identity()
+        ..translate(tx, ty)
+        ..scale(scale);
+    });
   }
 
   @override
