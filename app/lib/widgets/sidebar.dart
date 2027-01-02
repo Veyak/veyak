@@ -7,6 +7,7 @@ import '../state/workflow_store.dart';
 import '../state/workspace_store.dart';
 import '../ui/studio_ui.dart';
 import '../utils/request_helpers.dart';
+import 'workflow_editor.dart' show runWorkflowWithInputs;
 
 /// Studio sidebar — the request/folder tree of the active collection.
 /// Workspace, collection and environment switching lives in the titlebar.
@@ -371,7 +372,11 @@ class _WorkflowTileState extends State<_WorkflowTile> {
                         iconColor: t.success,
                         onTap: () async {
                           await workflows.open(w.workspaceId, w.id);
-                          await workflows.run(w.workspaceId, w.id);
+                          if (!context.mounted) return;
+                          final wf = workflows.active;
+                          if (wf != null) {
+                            await runWorkflowWithInputs(context, workflows, wf);
+                          }
                         },
                       ),
                       const StudioMenuItem.divider(),

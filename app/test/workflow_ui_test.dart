@@ -323,29 +323,120 @@ testWidgets('adding a condition branch shows it in the inspector', (tester) asyn
       of: conditionsRow, matching: find.byIcon(CupertinoIcons.add)));
   await tester.pump();
 
-  // Path prompt.
-  await tester.enterText(find.byType(EditableText).last, 'body.status');
-  await tester.tap(find.text('Next'));
+  // Single-dialog editor: path field, value field (eq is the default
+  // operator), Save.
+  await tester.enterText(find.byType(EditableText).first, 'body.status');
   await tester.pump();
-
-  // Operator picker.
-  await tester.tap(find.text('eq'));
-  await tester.pump();
-
-  // Value prompt.
   await tester.enterText(find.byType(EditableText).last, 'available');
-  await tester.tap(find.text('Done'));
   await tester.pump();
-
-  // Action picker.
-  await tester.tap(find.text('Continue to next step'));
+  await tester.tap(find.text('Save'));
   await tester.pump();
 
   expect(find.textContaining('body.status = available'), findsWidgets);
   expect(store.active!.steps[0].conditions, hasLength(1));
   expect(store.active!.steps[0].conditions[0].when.op, ConditionOp.eq);
 });
+  testWidgets('step reorder buttons swap execution order', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
 
+    final store = _FakeWorkflowStore()
+      ..active = _workflow(steps: [_step('s1', 'Login'), _step('s2', 'Create')]);
+
+    await tester.pumpWidget(
+      CupertinoApp(
+        theme: StudioTheme.defaultDark.toCupertinoThemeData(),
+        home: MultiProvider(
+          providers: [
+            ChangeNotifierProvider<WorkflowStore>.value(value: store),
+            ChangeNotifierProvider<WorkspaceStore>.value(value: WorkspaceStore()),
+          ],
+          child: StudioThemeScope(
+            tokens: StudioTheme.defaultDark,
+            child: const Scaffold(body: WorkflowEditor()),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.text('Login'));
+    await tester.pump();
+    await tester.tap(find.byIcon(CupertinoIcons.arrow_down));
+    await tester.pump();
+
+    expect(store.active!.steps.map((s) => s.id).toList(), ['s2', 's1']);
+  });
+
+  testWidgets('error strip shows store errors and dismisses', (tester) async {
+    final store = _FakeWorkflowStore()
+      ..active = _workflow()
+      ..error = 'Workflow is invalid: no steps';
+
+    await tester.pumpWidget(
+      CupertinoApp(
+        theme: StudioTheme.defaultDark.toCupertinoThemeData(),
+        home: MultiProvider(
+          providers: [
+            ChangeNotifierProvider<WorkflowStore>.value(value: store),
+            ChangeNotifierProvider<WorkspaceStore>.value(value: WorkspaceStore()),
+          ],
+          child: StudioThemeScope(
+            tokens: StudioTheme.defaultDark,
+            child: const Scaffold(body: WorkflowEditor()),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Workflow is invalid: no steps'), findsOneWidget);
+    final strip = find.ancestor(
+        of: find.text('Workflow is invalid: no steps'),
+        matching: find.byType(Row)).first;
+    await tester.tap(find.descendant(
+        of: strip, matching: find.byIcon(CupertinoIcons.xmark)));
+    await tester.pump();
+    expect(store.error, isNull);
+    expect(find.text('Workflow is invalid: no steps'), findsNothing);
+  });
+
+  testWidgets('run button is disabled while error-severity issues exist',
+      (tester) async {
+    final store = _FakeWorkflowStore()
+      ..active = _workflow()
+      ..validation = const [
+        ValidationIssue(
+          severity: ValidationSeverity.error,
+          stepId: 's1',
+          code: 'missing-goto-target',
+          message: 'goto points at a missing step',
+        ),
+      ];
+
+    await tester.pumpWidget(
+      CupertinoApp(
+        theme: StudioTheme.defaultDark.toCupertinoThemeData(),
+        home: MultiProvider(
+          providers: [
+            ChangeNotifierProvider<WorkflowStore>.value(value: store),
+            ChangeNotifierProvider<WorkspaceStore>.value(value: WorkspaceStore()),
+          ],
+          child: StudioThemeScope(
+            tokens: StudioTheme.defaultDark,
+            child: const Scaffold(body: WorkflowEditor()),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // The Run workflow button exists but is disabled.
+    final button = tester.widget<StudioButton>(
+        find.widgetWithText(StudioButton, 'Run workflow'));
+    expect(button.onPressed, isNull);
+  });
 }
 
 class Scaffold extends StatelessWidget {
@@ -367,4 +458,3 @@ class _FakeWorkflowStore extends WorkflowStore {
   @override
   Future<void> refreshValidation() async {}
 }
-
